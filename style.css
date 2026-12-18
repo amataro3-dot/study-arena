@@ -1,0 +1,276 @@
+/* Study Arena 見た目: ノート風(ノートシリーズ。Labyrinth・Hit & Blow と同じ)
+   紙・字(ユセイマジック。韓国語はハングルだけ Gamja Flower。ロゴと小さい番号は Caveat)・手描きの線・ふせん・マーカー。
+   テーマの色は赤ペン(丸つけ・花丸の色)。人の色には赤を使わない(paper.js の COLORS) */
+
+:root{--ink:#26324d;--paper:#fbf9f1;--grid:#d6e4f0;--gray:#8a93a6;--sub:#6b7488;--me:#d63a2f;--mk:#ffb3ac;--pink:#ffe0dc}
+
+/* 全体: 方眼の紙 */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:"Yusei Magic",sans-serif;color:var(--ink);min-height:100vh;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .5  0 0 0 0 .45  0 0 0 0 .3  0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"),
+ linear-gradient(var(--grid) .5px,#0000 .5px) 0 -1px/18px 18px,linear-gradient(90deg,var(--grid) .5px,#0000 .5px) -1px 0/18px 18px,var(--paper);
+ padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+:lang(ko) body,:lang(ko) button,:lang(ko) input{font-family:"Yusei Magic","Gamja Flower",sans-serif}
+#app{position:relative;max-width:400px;margin:0 auto;padding:8px 16px 16px;min-height:100vh;min-height:100dvh}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+svg{overflow:visible}
+.st{display:block;flex:none;width:22px;height:22px}
+
+/* 手描きの部品(paper.js): まわりの箱いっぱいに広げる */
+.box{position:relative;display:flex;align-items:center}
+.box>.frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ring{position:absolute;pointer-events:none}
+
+/* ボタン(白い紙に影)。main は赤いマーカーでぬる */
+.btn{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 12px;font-size:16px;background:#fff;border:1.8px solid var(--ink);border-radius:12px 8px 14px 9px;box-shadow:2.5px 2.5px 0 var(--ink);text-align:center;line-height:1.25}
+.btn.main{overflow:hidden}
+.btn.main:before{content:"";position:absolute;left:10px;right:12px;top:9px;bottom:8px;background:var(--mk);opacity:.8;border-radius:4px 10px 6px 12px;transform:rotate(-1deg)}
+.btn>span{position:relative}
+.btn:active:not(:disabled){transform:translate(1.5px,1.5px);box-shadow:1px 1px 0 var(--ink)}
+.btn:disabled{opacity:.45}
+.btn.wide{width:100%}
+.btn.sm{min-height:38px;font-size:15px;padding:4px 14px;flex:none}
+.btn.xs{min-height:32px;font-size:13px;padding:4px 14px;border-width:1.6px;border-radius:10px 7px 11px 8px;box-shadow:2px 2px 0 var(--ink);flex:none}
+.err{color:#d11f45;font-size:13px;min-height:4px;margin:2px 0 4px}
+
+/* テープでとめた罫線のメモ用紙 */
+.memo{position:relative;background:#fffef8;box-shadow:0 1px 3px #0002}
+.memo:before{content:"";position:absolute;left:42%;top:-8px;width:60px;height:16px;background:#e6d6a8cc;transform:rotate(-3deg)}
+/* 黄色いふせん */
+.tag{position:absolute;background:#ffe680;box-shadow:0 2px 3px #0002;padding:6px 10px 5px;font-size:12px;transform:rotate(2deg)}
+.tag b{display:block;font:700 26px/1 "Caveat",cursive;text-align:center}
+/* 自分の名前: 黄色いマーカー */
+.me{position:relative;z-index:0}.me:after{content:"";position:absolute;left:-3px;right:-3px;bottom:0;height:9px;background:#ffe36b;opacity:.8;z-index:-1;border-radius:4px 7px 3px 8px}
+
+/* ロゴ(「St」の後ろに大きな花丸) */
+.logo,.slogo{position:relative;display:inline-block;font:700 54px/1 "Caveat",cursive;transform:rotate(-3deg);z-index:0;white-space:nowrap}
+.logo>.hm{position:absolute;left:-22px;top:-22px;width:100px;height:100px;z-index:-1;opacity:.9}
+.slogo{font-size:30px;transform:rotate(-2deg)}
+.slogo>.hm{position:absolute;left:-18px;top:-17px;width:60px;height:60px;z-index:-1;opacity:.9}
+.hm svg,.hm2 svg{width:100%;height:100%}
+
+/* ヘンテコ丸で囲んで選ぶ */
+.pick{display:flex;flex-wrap:wrap;gap:2px 2px}
+.pk{position:relative;font-size:14px;padding:4px 6px;white-space:nowrap}
+.pk.off{color:#b8bfcc}
+.pk .ring{left:-4px;top:-4px;width:calc(100% + 8px);height:calc(100% + 8px)}
+.row{position:relative;display:flex;align-items:flex-start;gap:6px;margin:0 0 4px}
+.row>i{font-style:normal;font-size:13px;color:var(--sub);width:34px;flex:none;padding-top:6px}
+
+/* ===== 最初の画面 ===== */
+.langtabs{position:absolute;top:0;right:14px;display:flex;gap:4px;align-items:flex-start;z-index:2}
+.langtabs button{display:block;padding:10px 9px 5px;font-size:12px;border-radius:0 0 6px 6px;box-shadow:0 2px 3px #0002;color:#33405e}
+.langtabs .t1{background:#ffe680}.langtabs .t2{background:#cfe6ff}.langtabs .t3{background:#ffd3cf}
+.langtabs .on{padding-top:16px}
+.home .dd{position:absolute;left:14px;top:12px;width:70px;height:56px;transform:rotate(-6deg)}
+.bigl{text-align:center;margin:88px 0 0}
+.tagl{text-align:center;font-size:12.5px;color:var(--sub);margin:22px 0 14px}
+.f{display:flex;align-items:flex-end;gap:10px;margin:0 0 12px}
+.f label{font-size:14px;white-space:nowrap;padding-bottom:4px}
+.uline{flex:1;position:relative;min-width:0}
+.uline input{width:100%;border:0;background:none;outline:none;font-size:16px;padding:4px 4px 5px;border-radius:0}
+.uline input::placeholder{color:#a3aab8}
+.uline .ul{position:absolute;left:0;bottom:0;width:100%;height:8px;pointer-events:none}
+.mb{margin-bottom:12px}
+h3.dash{font-size:15px;font-weight:400;margin:14px 0 6px;display:flex;align-items:center;gap:8px}
+h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
+.home #so{margin-top:6px}
+.about{margin:18px 2px 0;padding:9px 14px 7px;font-size:12.5px;line-height:21px;transform:rotate(-.8deg);
+ background-image:linear-gradient(#0000 20px,#f0b9b4 20px,#f0b9b4 21px,#0000 21px);background-size:100% 21px;background-position:0 11px;background-color:#fffef8}
+.about h4{margin:0;font-size:14px;line-height:21px;font-weight:400}
+.about p{margin:0;line-break:strict}
+.foot{text-align:center;font-size:12px;margin-top:12px;color:var(--sub)}
+.foot a{color:var(--ink);text-decoration:none;border-bottom:1.5px solid #9aa6bd}
+.loading{text-align:center;padding-top:140px;color:var(--sub);font-size:14px}
+.loading p{margin-top:30px}
+
+/* ===== 上の段(どの画面も) ===== */
+.hd{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px;position:relative}
+.hd .ttl{font-size:17px;white-space:nowrap}
+.hd .ttl small{display:block;font-size:12px;color:var(--sub);margin-top:2px}
+.hd .slogo{font-size:24px;margin:6px 6px 0 0}.hd .slogo>.hm{left:-14px;top:-14px;width:48px;height:48px}
+.bot{display:flex;justify-content:flex-end;margin-top:18px}
+.wait{text-align:center;font-size:12px;color:var(--sub);margin-top:10px}
+
+/* ===== ロビー ===== */
+.lobby .hd{align-items:flex-start;min-height:56px}
+.lobby .slogo{margin:16px 0 0 14px;font-size:30px}.lobby .slogo>.hm{left:-18px;top:-17px;width:60px;height:60px}
+.lobby .rid{right:4px;top:4px}
+.lobby .mem{margin:20px 0 0;padding:5px 12px 4px;transform:rotate(-.5deg);background-image:linear-gradient(#0000 27px,#f0b9b4 27px,#f0b9b4 28px,#0000 28px);background-size:100% 28px;background-position:0 3px}
+.mh{font-size:12.5px;line-height:28px;color:var(--sub);display:flex;justify-content:space-between}
+.ms{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+.p{display:flex;align-items:center;gap:5px;height:28px;font-size:14px;white-space:nowrap;min-width:0}
+.p>span{overflow:hidden;text-overflow:ellipsis}
+.p .cr{width:19px;height:16px;margin-left:2px;flex:none}
+.set{position:relative;margin-top:22px;padding:16px 10px 10px;border:1.5px dashed #7d879b;border-radius:6px 10px 7px 9px}
+.set .ttl{position:absolute;left:12px;top:-10px;background:var(--paper);padding:0 6px;font-size:13px;color:var(--sub)}
+.set .note{font-size:11.5px;color:var(--sub);margin:4px 0 0 40px;line-height:1.5}
+.lobby #st{margin-top:18px;min-height:46px;font-size:17px}
+
+/* ===== テストを解く画面 ===== */
+.test .timer{background:#ffd0cb;box-shadow:0 2px 3px #0002;padding:4px 10px 3px;font-size:12px;transform:rotate(2deg);text-align:center;flex:none}
+.test .timer b{font:700 25px/1 "Caveat",cursive;margin-left:4px;color:#b3261e}
+.ppl{display:flex;justify-content:space-around;margin:8px 0 0;gap:2px}
+.pp{display:flex;flex-direction:column;align-items:center;width:38px;font-size:10px;color:var(--sub);min-width:0}
+.pp>span{max-width:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp b{font:700 16px/1 "Caveat",cursive;color:var(--ink)}
+.pp.me b{color:var(--me)}
+.nums{display:flex;gap:5px;margin:10px 0 0;flex-wrap:wrap}
+.nums button{position:relative;flex:1 0 0;min-width:22px;height:26px;display:flex;align-items:center;justify-content:center;font:700 17px/1 "Caveat",cursive}
+.nums.two button{flex:0 0 calc((100% - 35px)/8)}
+.nums button .frame,.pad .frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.nums button i{position:relative;font-style:normal}
+.q{position:relative;margin:12px 2px 0;min-height:96px}
+.q .no{font-size:15px;display:flex;align-items:baseline;gap:2px}
+.q .no b{font:700 28px/1 "Caveat",cursive;color:var(--me);margin-right:4px}
+.q .no small{font-size:12px;color:var(--sub);margin-left:4px}
+.sb{display:inline-block;font-size:11.5px;background:#ffe680;padding:1px 7px;margin-left:8px;transform:rotate(-2deg);box-shadow:0 1px 2px #0002}
+.q p{margin:6px 0 0;font-size:16.5px;line-height:1.7}
+.q p.math{font-size:28px;margin-top:14px;letter-spacing:1px}
+.q p.math .fr{font-size:24px}
+.q .sen{font-size:22px;margin-top:8px;letter-spacing:2px}
+.sen u{text-decoration:none;position:relative}
+.sen u:after{content:"";position:absolute;left:0;right:0;bottom:-2px;border-bottom:2px solid var(--ink)}
+.chs{margin:6px 0 0 8px;font-size:15px;line-height:1.6}
+.chs.sm{font-size:13px;margin:2px 0 0 4px}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 3px;line-height:1.05}
+.fr i{font-style:normal}.fr i:first-child{border-bottom:2px solid currentColor;padding:0 3px}
+.ans{display:flex;align-items:center;gap:8px;margin:6px 2px 0}
+.ans label{font-size:14px;flex:none}
+.ans .box{flex:1;height:46px;padding:0 10px;font-size:26px;gap:2px;min-width:0;cursor:pointer}
+.ans .box>span{position:relative;white-space:nowrap;overflow:hidden}
+.ans .cur{position:relative;width:2px;height:28px;background:var(--me);margin-left:2px;animation:blink 1s steps(2) infinite;flex:none}
+@keyframes blink{50%{opacity:0}}
+.ans .bs{position:relative;width:52px;height:46px;font-size:20px;background:#fff;border:1.8px solid var(--ink);border-radius:10px 7px 11px 8px;box-shadow:2px 2px 0 var(--ink);flex:none}
+.ans.two{align-items:center}
+.frac{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
+.frac .box{width:110px;flex:none;height:40px;justify-content:center}
+.frac hr{width:130px;border:0;border-top:2.5px solid var(--ink);margin:0}
+.amr{flex:1;display:flex;align-items:center;gap:6px;font-size:14px}
+.amr .box{justify-content:center}
+.padw{display:flex;gap:10px;margin:10px 2px 0;align-items:stretch}
+.pad{position:relative;width:212px;height:212px;flex:none;touch-action:none}
+.pad.big{width:236px;height:236px}
+.pad .pf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pad .inkc{position:absolute;inset:0;touch-action:none}
+.side{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
+.side .btn{flex:1;font-size:15px;padding:4px 6px}
+.hint{font-size:11.5px;color:var(--sub);margin:8px 2px 0;line-height:1.5}
+.kpad{display:flex;justify-content:center;margin-top:6px}
+.krow{display:flex;gap:10px;margin:12px 2px 0}
+.krow .btn{flex:1;font-size:15px}
+.go{margin:12px 2px 0;width:calc(100% - 4px)}
+.tbot{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.tbot .btn.main.sub{min-width:120px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) rotate(-1deg);background:#ffe680;box-shadow:0 2px 6px #0003;padding:8px 14px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;white-space:nowrap}
+.toast.on{opacity:1}
+
+/* ===== 提出したあと・見学 ===== */
+.waitp .lst{margin:24px 0 0;padding:4px 12px 2px;transform:rotate(-.5deg);background-image:linear-gradient(#0000 31px,#f0b9b4 31px,#f0b9b4 32px,#0000 32px);background-size:100% 32px;background-position:0 3px}
+.lst .r{display:flex;align-items:center;gap:6px;height:32px;font-size:14px}
+.lst .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lst .ok{display:flex;align-items:center;gap:2px;color:var(--me);font-size:13px}.lst .ok .ck{width:20px;height:18px}
+.lst .wt{color:var(--sub);font-size:12.5px}
+.wtx{text-align:center;color:var(--sub);font-size:14px;margin-top:30px;line-height:1.8}
+.wtx .pencil{display:block;width:120px;height:62px;margin:0 auto 6px}
+.wtx b{font:700 20px/1 "Caveat",cursive;color:var(--ink)}
+.pn{animation:pn 1.4s ease-in-out infinite;transform-origin:69px 51px}
+@keyframes pn{50%{transform:translate(-36px,2px)}}
+
+/* ===== 結果の画面 ===== */
+.score{position:relative;display:flex;align-items:flex-end;justify-content:center;margin:22px 0 0;height:96px}
+.score b{font:700 96px/.8 "Caveat",cursive;color:var(--me);transform:rotate(-4deg);position:relative;z-index:1}
+.score i{font:700 34px/1 "Caveat",cursive;color:var(--me);font-style:normal;margin:0 0 4px 6px;transform:rotate(-4deg)}
+.score .dl{position:absolute;left:50%;margin-left:-80px;bottom:-12px;width:160px;height:14px}
+.score.none{font-size:15px;color:var(--sub);height:60px;align-items:center}
+.score .hm2{position:relative;width:96px;height:96px;margin:0 -6px -8px 0;opacity:.9;flex:none;align-self:center}
+.time{text-align:center;font-size:13px;color:var(--sub);margin-top:18px}
+.time b{font:700 20px/1 "Caveat",cursive;color:var(--ink);margin:0 2px}
+.marks{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 1px;margin-top:10px}
+.marks span{position:relative;width:21px;display:flex;flex-direction:column;align-items:center;font:700 13px/1 "Caveat",cursive;color:#9aa6bd}
+.marks .ms{width:19px;height:19px;margin-top:2px}
+.marks small{position:absolute;bottom:-11px;font-size:11px;color:var(--me)}
+.rank{margin:26px 0 0;padding:4px 12px 2px;transform:rotate(-.5deg);background-image:linear-gradient(#0000 31px,#f0b9b4 31px,#f0b9b4 32px,#0000 32px);background-size:100% 32px;background-position:0 3px}
+.rank .mh{line-height:32px}
+.rank .r{display:flex;align-items:center;height:32px;gap:6px;font-size:14px;white-space:nowrap}
+.rk{width:22px;font:700 22px/1 "Caveat",cursive;text-align:center;position:relative;flex:none}
+.rk .ring{left:-6px;top:-7px;width:34px;height:34px}
+.rank .nm{flex:1;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rank .tm{font:700 15px/1 "Caveat",cursive;color:#9aa6bd;width:32px;text-align:right}
+.rank .sc{font:700 22px/1 "Caveat",cursive;width:38px;text-align:right}
+.rank .pt{font:700 18px/1 "Caveat",cursive;color:var(--me);width:34px;text-align:right}
+.btns{display:flex;gap:10px;margin-top:22px}
+.btns .btn{flex:1;font-size:15px}
+.result.solo .score{margin-top:90px}
+.result.solo .btns{margin-top:30px}
+.result.solo .btns+.btns{margin-top:12px}
+
+/* ===== みんなの答え ===== */
+.review .bk{font-size:12.5px;padding:5px 10px;background:#fff;border:1.6px solid var(--ink);border-radius:10px 7px 11px 8px;box-shadow:2px 2px 0 var(--ink);flex:none}
+.q2{margin:10px 2px 0;font-size:14.5px;line-height:1.6}
+.q2>b{font:700 24px/1 "Caveat",cursive;color:var(--me);margin-right:8px}
+.q2 .sen{font-size:19px;letter-spacing:2px}
+.cor{display:flex;align-items:center;gap:8px;margin:4px 2px 0;font-size:13px;color:var(--me);flex-wrap:wrap}
+.cor b{font-size:19px;font-weight:400}
+.cor .ok{margin-left:auto;color:var(--sub);font-size:12px}.cor .ok i{font:700 18px/1 "Caveat",cursive;font-style:normal;color:var(--me);margin:0 1px}
+.cor.c2 .ok{margin-left:0}
+.mdw{display:flex;align-items:center;gap:8px;margin-left:auto}
+.mdw .bx{position:relative;width:44px;height:44px;background:#fff;border:1.6px solid var(--ink);border-radius:4px}
+.mdl{width:100%;height:100%}
+.mdl path{fill:none;stroke:var(--ink);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.mdl.anim path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .5s linear forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.mdw .sn{position:absolute;right:-2px;bottom:-15px;font-size:9.5px;color:var(--sub);white-space:nowrap}
+.mdw .pl{font-size:12px;padding:4px 9px;background:#fff;border:1.5px solid var(--ink);border-radius:9px 6px 10px 7px;box-shadow:1.5px 1.5px 0 var(--ink);color:var(--ink)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 2px 0}
+.cards.one{grid-template-columns:1fr;justify-items:center}.cards.one .cd{width:62%}
+.cd{position:relative;background:#fffef8;box-shadow:0 1px 3px #0002;padding:5px 8px 4px;min-width:0}
+.cd .who{display:flex;align-items:center;gap:4px;font-size:12.5px;height:22px;white-space:nowrap}
+.cd .who .st{width:19px;height:19px}
+.cd .who>span:not(.pt){overflow:hidden;text-overflow:ellipsis}
+.cd .who .pt{margin-left:auto;font:700 18px/1 "Caveat",cursive;color:var(--me)}
+.cd .hw{position:relative;height:74px;display:flex;align-items:center;justify-content:center}
+.cd .mk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cd .ng{position:absolute;right:4px;bottom:2px;font-size:10.5px;color:var(--me)}
+.cd .rd{position:absolute;left:4px;bottom:0;font-size:10px;color:#9aa6bd}
+.hwc{width:100%;height:58px}
+.hws{height:26px;width:auto;max-width:100%}
+.hfr{display:flex;flex-direction:column;align-items:center;height:64px;justify-content:center}
+.hfr hr{width:60px;border:0;border-top:1.5px solid #2b2f3a;margin:1px 0}
+.ham{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--sub)}
+.ham .hws{height:34px}
+.blank{color:#b8bfcc;font-size:13px}
+.cards.k .hw{height:104px}
+.cards.k .kj{width:100px;height:100px}
+.nav{display:flex;gap:10px;margin:16px 2px 0}.nav .btn{flex:1;font-size:15px;min-height:42px}
+
+/* ===== 公式戦の合計ポイント・優勝 ===== */
+.tbl{margin:22px 0 0;padding:4px 8px 2px;transform:rotate(-.4deg);background-image:linear-gradient(#0000 31px,#f0b9b4 31px,#f0b9b4 32px,#0000 32px);background-size:100% 32px;background-position:0 3px}
+.tbl .r{display:flex;align-items:center;height:32px;gap:5px;font-size:14px;white-space:nowrap}
+.tbl .r.h{font-size:11.5px;color:var(--sub)}
+.tbl .nm{flex:1;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tbl .c{width:20px;text-align:center;font:700 16px/1 "Caveat",cursive;color:var(--sub);flex:none}
+.tbl .r.h .c{font-size:14px}
+.tbl .c.no{color:#c8ced9}
+.tbl .tt{width:36px;text-align:right;font:700 23px/1 "Caveat",cursive;color:var(--me);flex:none}
+.tbl .r.h .tt{font:400 11.5px/1 "Yusei Magic",sans-serif;color:var(--sub)}
+.note{font-size:11.5px;color:var(--sub);margin:10px 2px 0;line-height:1.55}
+.standings .btns{margin-top:20px}
+.win{position:relative;height:236px;margin-top:4px;text-align:center}
+.win>.hmr{position:absolute;left:50%;top:4px;width:140px;height:140px;margin-left:-70px}
+.win .stps{position:absolute;left:0;right:0;top:50px;display:flex;justify-content:center;gap:4px}
+.win .stps .st{width:44px;height:44px;background:var(--paper);border-radius:50%}
+.win .wn{position:absolute;left:0;right:0;top:152px;font-size:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win .wp{position:absolute;left:0;right:0;top:196px;font-size:14px;color:var(--sub)}
+.win .wp b{font:700 28px/1 "Caveat",cursive;color:var(--me);margin-right:3px}
+.win .win2{right:4px;top:14px;transform:rotate(6deg);font-size:20px;padding:8px 14px;background:#ffd0cb}
+.standings.fin .tbl{margin-top:4px}
+/* 紙ふぶき */
+.cf{position:fixed;inset:0;pointer-events:none;z-index:5}
+.cf i{position:absolute;width:12px;height:12px;animation:cf 1.2s ease-out both}
+.cf svg{width:100%;height:100%}
+@keyframes cf{from{opacity:0;transform:translateY(-30px) scale(.6)}to{opacity:1;transform:none}}
+.score.full .dl{margin-left:-32px}

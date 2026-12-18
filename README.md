@@ -1,1 +1,63 @@
-# study-arena
+# Study Arena(Muddy's Games)
+
+小学校のテストを、スマホに手書きで解いて、みんなで点数を競うオンラインゲーム。8人まで。ひとりで練習もできる。
+
+- 公開先: https://muddys-games.com/study-arena/ (リポジトリ名 `study-arena` で GitHub Pages)
+- 見た目はノート風(ノートシリーズ。テーマの色は赤ペン)。字は Google Fonts のユセイマジック・Caveat・Gamja Flower(韓国語)
+- くわしい仕様: muddys-notes の `study-arena/study-arena_spec.md`
+
+## ファイル
+
+| ファイル | 中身 |
+| --- | --- |
+| `index.html` / `style.css` | 画面 |
+| `game.js` | ゲーム本体(最初の画面・ロビー・テスト・結果・みんなの答え・公式戦) |
+| `ink.js` | 手書きの読み取り(1字ずつ)と、漢字の書き取りの判定(形8割+書き順2割)。外のサービスは使わない |
+| `questions.js` | 問題(国語・理科・社会・英語。全部オリジナル) |
+| `math.js` | 算数の問題をプログラムで作る(同じ種なら同じ問題) |
+| `paper.js` | ノート風の部品(手描きの線・丸・花丸) |
+| `i18n.js` | 日本語・英語・韓国語(問題の文は日本語のまま) |
+| `backguard.js` | 戻るボタンの確認(全ゲーム共通) |
+| `config.js` | Firebase(共通プロジェクト `labyrinth-game-bc5aa`。データは `sa-rooms`) |
+| `data/base.js` | ひらがな・カタカナ・数字・英字のお手本の線 |
+| `data/kanji1.js`〜`kanji6.js` | 学年別漢字配当表(2020年度〜、1026字)のお手本の線と書き順。テストを始めるときに読む |
+| `tools/build-strokes.mjs` | `data/` を KanjiVG から作る道具 |
+| `tools/set-version.mjs` | キャッシュよけの番号(`?v=`)をそろえる道具 |
+| `tests/ink-test.mjs` | 読み取り・判定のテスト(`node tests/ink-test.mjs`) |
+
+## 書き順データのライセンス
+
+`data/` の線は [KanjiVG](https://kanjivg.tagaini.net/)(Ulrich Apel さん)から作ったもので、**CC BY-SA 3.0**(`data/LICENSE-KANJIVG.txt`)。
+遊び方ページなどにも「書き順データ: KanjiVG(CC BY-SA 3.0)」と書く。
+
+## Firebase のルールに足すもの(公開前に必須)
+
+共通プロジェクト(`labyrinth-game-bc5aa`)の Realtime Database → ルール に、ほかのゲームの場所を残したまま、これを足す。
+
+```json
+"sa-rooms": {
+  "$code": {
+    ".read": "auth != null",
+    ".write": "auth != null && ((!data.exists() && !newData.child('players').exists()) || data.child('players').child(auth.uid).exists())",
+    ".validate": "$code.matches(/^[0-9]{4}$/)",
+    "players": {
+      "$pid": {
+        ".write": "auth != null && $pid === auth.uid",
+        ".validate": "newData.hasChild('name') && newData.child('name').isString() && newData.child('name').val().length <= 20"
+      }
+    }
+  }
+}
+```
+
+## データの形
+
+- `sa-rooms/<ルームID>`: state(lobby → test → result →(公式戦なら)table … final)、players、set(形式・回数・学年・教科)
+- `test`: n(何回目)・g・s・seed・qs(問題)・pl(始まったときにいた人)・at(始まった時刻)
+- `prog/<uid>`: 答えた数(ほかの人の進み具合) / `ans/<uid>`: 点数・時間・1問ずつの点・答えの字・書いた線
+- `sr`: 公式戦のとちゅう(rounds、hist/<回>: その回のポイント)
+- 採点はそれぞれのスマホが自分の答えで行う(全部 自動)
+
+## 版を上げるとき
+
+`node tools/set-version.mjs 2` のように、新しい番号で動かす(index.html の `?v=` と、ink.js が読む data/*.js の番号がそろう)。
