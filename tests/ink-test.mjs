@@ -91,6 +91,20 @@ const KALL = Object.values(G).join('');
   }
   console.log(`漢字: 形が合う ${pct(acc, all)} / 書き順も合う ${pct(ord, all)} / 書き順を入れかえたら気づく ${pct(sw, sall)} / ほかの字で形が合ってしまう ${pct(imp, iall)}`);
   console.log('  形が合わなかった字:', Object.keys(miss).slice(0, 40).join(''));
+  /* 線の数が1本ちがう(v=12): 2本をつなげて書いた / 1本を2回に分けて書いた / 画数が1ちがう似た字 */
+  {
+    let m = 0, ma = 0, b = 0, ba = 0, f = 0, fa = 0, mo = 0;
+    for (const c of ks) {
+      const n = DB[c].length; if (n < 2) continue;
+      const h = hand(c, 1, { merge: 0 }), i = Math.floor(rnd() * (n - 1));
+      const M = h.slice(0, i).concat([h[i].concat(dense([h[i].at(-1), h[i + 1][0]]), h[i + 1])], h.slice(i + 2));
+      ma++; const r = Ink.kanji(M, c); if (r.shape) m++; if (r.order) mo++;
+      const h2 = hand(c, 1, { merge: 0 }), j = Math.floor(rnd() * n), p = h2[j], k = Math.floor(p.length / 2);
+      if (p.length >= 6) { ba++; if (Ink.kanji(h2.slice(0, j).concat([p.slice(0, k), p.slice(k)], h2.slice(j + 1)), c).shape) b++; }
+      for (const o of Ink.similar(c, ks.filter(o => o !== c && Math.abs(DB[o].length - n) === 1), 3)) { fa++; if (Ink.kanji(hand(o, 1, { merge: 0 }), c).shape) f++; }
+    }
+    console.log(`漢字(線の数が1本ちがう): 2本つなげても形が合う ${pct(m, ma)} / 1本を分けても形が合う ${pct(b, ba)} / 書き順の点がついてしまう ${pct(mo, ma)} / 画数が1ちがう似た字で形が合ってしまう ${pct(f, fa)}`);
+  }
   /* 似た字のペア */
   const pairs = [['土', '士'], ['未', '末'], ['日', '目'], ['人', '入'], ['千', '干'], ['田', '由'], ['王', '玉'], ['右', '石'], ['己', '巳'], ['刀', '力']].filter(([a, b]) => DB[a] && DB[b]);
   for (const [a, b] of pairs) { let x = 0; const n = 20; for (let k = 0; k < n; k++) if (Ink.kanji(hand(b, 1, { merge: 0 }), a).shape) x++; console.log(`  「${b}」を書いて「${a}」と言ってしまう: ${x}/${n}`); }

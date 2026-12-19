@@ -579,12 +579,20 @@ function marksHTML(mk) { return `<div class="marks">${mk.map((x, i) => `<span>${
 /* ===== 手書きを送る(読み取りをよくするため。2026-12-19) =====
    結果の画面のボタンを押して、確かめてから送る。名前は送らない。sa-ink/{自動の番号} に {t, ver, g, s, d}(d は中身の JSON 文字列)
    中身: 問題ごとに {k(問題の種類), ans(正解), v(読んだ字), m('one' 1字ずつ / 'smooth' スラスラ), ch(1字ずつの線), raw(スラスラ書きの線)}
-   漢字の書き取りは入れない */
+   漢字の書き取り・熟語も入れる(v=12〜): {k, ans, ks(字ごとの線。Ink.enc の形。Ink.dec でもどす), r(字ごとの判定: shape・order・mean・max・n・need)} */
 function inkLog() {
   if (!tst || !tst.a || !tst.a.length) return null;
   const r1 = p => p.map(([x, y]) => [Math.round(x), Math.round(y)]), out = [];
+  const kj = (st, c) => { const r = Ink.kanji(st, c), f = x => x == null ? null : Math.round(x * 1000) / 1000; return { shape: r.shape, order: r.order, mean: f(r.mean), max: f(r.max), n: st.length, need: Ink.strokeCount(c) }; };
   tst.qs.forEach((q, i) => {
-    const a = tst.a[i]; if (!a || isKj(q) || !hasValue(q, a)) return;
+    const a = tst.a[i]; if (!a) return;
+    if (isKj(q)) {
+      const cs = [...q.a[0]], sts = q.k === 'kanji' ? [a.kst || []] : (a.kst2 || []);
+      if (!sts.some(st => st && st.length)) return;
+      out.push({ k: q.k, ans: [q.a[0]], ks: cs.map((c, k) => Ink.enc(sts[k] || [])), r: cs.map((c, k) => sts[k] && sts[k].length ? kj(sts[k], c) : null) });
+      return;
+    }
+    if (!hasValue(q, a)) return;
     const raws = [].concat(a.raw || []).filter(Boolean);
     out.push({ k: q.k, ans: q.a.slice(0, 3), v: a.v, m: raws.length ? 'smooth' : 'one', ch: a.chars, raw: raws.map(r => ({ b: r.b, s: r.s.map(r1) })) });
   });

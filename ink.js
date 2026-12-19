@@ -231,13 +231,61 @@
   /* その線は、お手本と同じ向きか(向きは点数に入れないが、合わせなおすときに使う) */
   const sdir = (a, b) => { let f = 0, r = 0; for (let i = 0; i < NS; i++) { f += Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]); r += Math.hypot(a[i][0] - b[NS - 1 - i][0], a[i][1] - b[NS - 1 - i][1]); } return f <= r; };
   /* 判定のきびしさ(線のずれ。いちばん長い辺を 1 とする) */
-  const K = { MEAN: .085, MAX: .17, LEN: 1.5 };
-  /* 書いた線(点の配列の配列)と字 → {shape, order, rate(0 / .8 / 1), detail} */
+  /* v=12: 0.085/0.17 → 0.10/0.20(本物の手書きで、合っているのに✕になったため。2026-12-19) */
+  const K = { MEAN: .10, MAX: .20, LEN: 1.5, MEAN1: .085, MAX1: .17, GAP: .12 };
+  /* 書いた線(点の配列の配列)と字 → {shape, order, rate(0 / .8 / 1), detail}
+     線の数が1本ちがうときも見る(v=12): 1本少ない → 書いた線のどれかを2本に分けてみる(2本をつなげて書いた)。
+     1本多い → となりの2本を1本にしてみる(1本を2回に分けて書いた)。いちばん合う分け方で形を見る。
+     画数がちがうので、書き順の点はなし(形が合えば8割) */
   function kanji(strokes, ch, o = {}) {
     strokes = strokes.filter(p => p.length);
     const T0 = DB[ch];
     if (!T0) return { shape: false, order: false, rate: 0, why: 'nodata' };
-    if (strokes.length !== T0.length) return { shape: false, order: false, rate: 0, why: 'count', n: strokes.length, need: T0.length };
+    const n = strokes.length, need = T0.length;
+    if (n === need) return kanji1(strokes, T0, o);
+    if (o.exact || Math.abs(n - need) !== 1) return { shape: false, order: false, rate: 0, why: 'count', n, need };
+    let best = null;
+    const tryS = S => { const r = kanji1(S, T0, Object.assign({}, o, { mean: K.MEAN1, max: K.MAX1 })); if (!best || r.mean < best.mean) best = r; };
+    const B = bbox(strokes.flat()), sz = Math.max(B.w, B.h) || 1;
+    if (n === need - 1) {
+      /* 分けるのは曲がり角だけ(まっすぐな線を2本にして、点などを作らない)。角2つのあいだ(つなぎの線)は捨ててもみる */
+      for (let i = 0; i < n; i++) {
+        const p = strokes[i]; if (p.length < 4) continue;
+        const cs = cuts(p, sz);
+        for (const k of cs) tryS(strokes.slice(0, i).concat([p.slice(0, k + 1), p.slice(k)], strokes.slice(i + 1)));
+        for (const a of cs) for (const b of cs) if (a < b) tryS(strokes.slice(0, i).concat([p.slice(0, a + 1), p.slice(b)], strokes.slice(i + 1)));
+      }
+    } else {
+      /* 1本にするのは、前の線の終わりと次の線の始まりが近いときだけ(はなれた点をくっつけない) */
+      for (let i = 0; i + 1 < n; i++) {
+        const e = strokes[i].at(-1), s = strokes[i + 1][0];
+        if (Math.hypot(e[0] - s[0], e[1] - s[1]) > sz * K.GAP) continue;
+        tryS(strokes.slice(0, i).concat([strokes[i].concat(strokes[i + 1])], strokes.slice(i + 2)));
+      }
+    }
+    if (!best) return { shape: false, order: false, rate: 0, why: 'count', n, need };
+    return Object.assign(best, { order: false, rate: best.shape ? .8 : 0, why: 'count1', n, need });
+  }
+  /* 1本の線を分けるところの候補: 曲がり角(大きく向きが変わるところ。5つまで)。sz: 字の大きさ */
+  function cuts(p, sz) {
+    const L = plen(p), out = new Set(); let acc = 0; const at = [0];
+    for (let i = 1; i < p.length; i++) at.push(acc += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    const ang = [];
+    for (let i = 1; i < p.length - 1; i++) {
+      let a = i - 1, b = i + 1;
+      const w = Math.min(L * .08, sz * .04);
+      while (a > 0 && at[i] - at[a] < w) a--; while (b < p.length - 1 && at[b] - at[i] < w) b++;
+      const v1 = [p[i][0] - p[a][0], p[i][1] - p[a][1]], v2 = [p[b][0] - p[i][0], p[b][1] - p[i][1]];
+      const c = (v1[0] * v2[0] + v1[1] * v2[1]) / ((Math.hypot(...v1) * Math.hypot(...v2)) || 1);
+      ang.push([i, c]);
+    }
+    /* 角の近くの点は1つにまとめる(いちばん曲がったところ) */
+    const pick = [];
+    for (const x of ang.filter(x => x[1] < .5).sort((x, y) => x[1] - y[1])) if (pick.length < 5 && pick.every(k => Math.abs(at[k] - at[x[0]]) > sz * .03)) pick.push(x[0]);
+    pick.forEach(k => out.add(k));
+    return [...out];
+  }
+  function kanji1(strokes, T0, o) {
     const T = normSet(T0.map(toPts));
     let D = normSet(strokes), a = null, cost = null;
     for (let round = 0; round < 3; round++) {
