@@ -331,7 +331,7 @@ ${qHTML(q, tst.i)}${area}
     tst.pad = Ink.pad(padEl, { size: 236, width: 6.5, onChange: s => { a.kst = s; } });
     if (a.kst && a.kst.length) tst.pad.set(a.kst);
     $('un').onclick = () => tst.pad.undo();
-    $('cl').onclick = () => tst.pad.clear();
+    $('cl').onclick = () => { logDel(a, q.a[0], tst.pad.strokes()); tst.pad.clear(); };
     $('ok').onclick = () => { a.kst = tst.pad.strokes(); if (!a.kst.length) return toast(T('マスに漢字を書いてね')); a.done = true; afterAnswer(); };
   } else {
     tst.pad = Ink.pad(padEl, { size: 212, wait: s => 700 + 60 * Math.min(10, s.length), onIdle: s => addChar(s) });
@@ -361,7 +361,7 @@ function drawJuku(q, a) {
   mark();
   tst.pad = null;
   $('un').onclick = () => pads[tst.jf].p.undo();
-  $('cl').onclick = () => pads[tst.jf].p.clear();
+  $('cl').onclick = () => { logDel(a, [...q.a[0]][tst.jf], pads[tst.jf].p.strokes()); pads[tst.jf].p.clear(); };
   $('ok').onclick = () => {
     a.kst2 = pads.map(x => x.p.strokes());
     const e = a.kst2.findIndex(st => !st.length);
@@ -408,18 +408,19 @@ function drawSmooth(q, a, padEl) {
     tst.flush();
     if (k !== tst.fi) { tst.fi = k; load(); drawField(); return; }
     const r = rawOf(q, a, k, true), nb = [...r.b].length;
-    if (i < nb) { const cs = [...r.b]; cs.splice(i, 1); r.b = cs.join(''); r.bc = r.bc.filter((_, j) => j !== i); run(); return; }
+    if (i < nb) { const cs = [...r.b]; logDel(a, cs[i], r.bc[i]); cs.splice(i, 1); r.b = cs.join(''); r.bc = r.bc.filter((_, j) => j !== i); run(); return; }
     const g = gs[i - nb]; if (!g) return;
+    logDel(a, g.ch, Ink.toCell(g.idx.map(j => r.s[j])));
     tst.pad.remove(g.idx); run(); tst.pad.gap(g.x0, g.x1); tst.pad.view((g.x0 + g.x1) / 2);
     toast(T('点線のところに書き直してね'));
   };
   tst.back = () => {
     tst.flush(); const r = rawOf(q, a, tst.fi, true);
-    if (gs.length) { tst.pad.remove(gs[gs.length - 1].idx); run(); return; }
-    if (r.b) { const cs = [...r.b]; cs.pop(); r.b = cs.join(''); r.bc = r.bc.slice(0, -1); run(); }
+    if (gs.length) { const g = gs[gs.length - 1]; logDel(a, g.ch, Ink.toCell(g.idx.map(j => r.s[j]))); tst.pad.remove(g.idx); run(); return; }
+    if (r.b) { const cs = [...r.b]; logDel(a, cs[cs.length - 1], r.bc[r.bc.length - 1]); cs.pop(); r.b = cs.join(''); r.bc = r.bc.slice(0, -1); run(); }
   };
   $('bs').onclick = () => tst.back();
-  $('cl').onclick = () => { tst.flush(); const r = rawOf(q, a, tst.fi, true); r.b = ''; r.bc = []; r.sm = {}; r.fx = []; tst.pad.clear(); run(); };
+  $('cl').onclick = () => { tst.flush(); const r = rawOf(q, a, tst.fi, true); [...r.b].forEach((c, j) => logDel(a, c, r.bc[j])); gs.forEach(g => logDel(a, g.ch, Ink.toCell(g.idx.map(j => r.s[j])))); r.b = ''; r.bc = []; r.sm = {}; r.fx = []; tst.pad.clear(); run(); };
   if ($('sm')) $('sm').onclick = () => {
     tst.flush(); const r = rawOf(q, a, tst.fi, true);
     if (gs.length) {
@@ -448,6 +449,8 @@ function bindField() {
 }
 /* 書くわくの手描きの四角(正方形) */
 function padFrame(S, c = PP.INK, w = 2) { PP.sd('pf' + S); return `<svg class="pf" viewBox="0 0 ${S} ${S}"><path d="M1,1H${S - 1}V${S - 1}H1Z" fill="#fff"/>${PP.line(-2, 1, S + 2, 1, c, w, 1.4) + PP.line(S - 1, -2, S - 1, S + 2, c, w, 1.4) + PP.line(S + 2, S - 1, -2, S - 1, c, w, 1.4) + PP.line(1, S + 2, 1, -2, c, w, 1.4)}</svg>`; }
+/* 消した字・読めなかった字を覚えておく(「手書きを送る」に入れる。v=13)。c: 読んだ字、s: 線(Ink.enc の形か、0〜109 のマスの線) */
+function logDel(a, c, s) { if (!a || !s || !s.length) return; a.del = (a.del || []).concat([{ c: c || '', s: typeof s === 'string' ? s : Ink.enc(s) }]).slice(-30); }
 const hasValue = (q, a) => (q.k === 'bunsu' || q.k === 'amari') ? !!(a.v && a.v[0] && a.v[1]) : !!a.v;
 /* 答えのらんだけ描きなおす(書くわくは消さない) */
 function drawField() {
@@ -476,7 +479,7 @@ function addChar(strokes) {
     }
   }
   const ch = readChar(q, strokes);
-  if (!ch || ch === '?') { toast(T('読みとれませんでした。もう一度書いてね')); return; }
+  if (!ch || ch === '?') { logDel(a, '?', strokes); toast(T('読みとれませんでした。もう一度書いてね')); return; }
   const two = q.k === 'bunsu' || q.k === 'amari';
   if (two) {
     a.v = a.v || ['', '']; a.chars = a.chars && a.chars.length === 2 ? a.chars : [[], []];
@@ -491,8 +494,8 @@ function addChar(strokes) {
 }
 function delChar() {
   const q = tst.qs[tst.i], a = tst.a[tst.i]; tst.pad.clear();
-  if (q.k === 'bunsu' || q.k === 'amari') { if (!a.v) return; const k = a.v[tst.fi] ? tst.fi : (a.v[0] ? 0 : 1); a.v[k] = a.v[k].slice(0, -1); a.chars[k].pop(); }
-  else { a.v = [...(a.v || '')].slice(0, -1).join(''); (a.chars || []).pop(); }
+  if (q.k === 'bunsu' || q.k === 'amari') { if (!a.v) return; const k = a.v[tst.fi] ? tst.fi : (a.v[0] ? 0 : 1); if (a.chars && a.chars[k]) logDel(a, a.v[k].slice(-1), a.chars[k][a.chars[k].length - 1]); a.v[k] = a.v[k].slice(0, -1); a.chars[k].pop(); }
+  else { logDel(a, [...(a.v || '')].pop(), (a.chars || [])[(a.chars || []).length - 1]); a.v = [...(a.v || '')].slice(0, -1).join(''); (a.chars || []).pop(); }
   dropRaw(q, a, 0); if (isTwo(q)) a.raw = null; a.done = false; saveTest(); drawField();
 }
 /* 最後の字を小さい字にする(もう一度押すと もとにもどる) */
@@ -579,7 +582,8 @@ function marksHTML(mk) { return `<div class="marks">${mk.map((x, i) => `<span>${
 /* ===== 手書きを送る(読み取りをよくするため。2026-12-19) =====
    結果の画面のボタンを押して、確かめてから送る。名前は送らない。sa-ink/{自動の番号} に {t, ver, g, s, d}(d は中身の JSON 文字列)
    中身: 問題ごとに {k(問題の種類), ans(正解), v(読んだ字), m('one' 1字ずつ / 'smooth' スラスラ), ch(1字ずつの線), raw(スラスラ書きの線)}
-   漢字の書き取り・熟語も入れる(v=12〜): {k, ans, ks(字ごとの線。Ink.enc の形。Ink.dec でもどす), r(字ごとの判定: shape・order・mean・max・n・need)} */
+   漢字の書き取り・熟語も入れる(v=12〜): {k, ans, ks(字ごとの線。Ink.enc の形。Ink.dec でもどす), r(字ごとの判定: shape・order・mean・max・n・need)}
+   消した字・読めなかった字も入れる(v=13〜): del: [{c(読んだ字。漢字は答えの字、読めなかったら ?), s(線。Ink.enc の形)}](30まで) */
 function inkLog() {
   if (!tst || !tst.a || !tst.a.length) return null;
   const r1 = p => p.map(([x, y]) => [Math.round(x), Math.round(y)]), out = [];
@@ -588,13 +592,13 @@ function inkLog() {
     const a = tst.a[i]; if (!a) return;
     if (isKj(q)) {
       const cs = [...q.a[0]], sts = q.k === 'kanji' ? [a.kst || []] : (a.kst2 || []);
-      if (!sts.some(st => st && st.length)) return;
-      out.push({ k: q.k, ans: [q.a[0]], ks: cs.map((c, k) => Ink.enc(sts[k] || [])), r: cs.map((c, k) => sts[k] && sts[k].length ? kj(sts[k], c) : null) });
+      if (!sts.some(st => st && st.length) && !a.del) return;
+      out.push(Object.assign({ k: q.k, ans: [q.a[0]], ks: cs.map((c, k) => Ink.enc(sts[k] || [])), r: cs.map((c, k) => sts[k] && sts[k].length ? kj(sts[k], c) : null) }, a.del ? { del: a.del } : {}));
       return;
     }
-    if (!hasValue(q, a)) return;
+    if (!hasValue(q, a) && !a.del) return;
     const raws = [].concat(a.raw || []).filter(Boolean);
-    out.push({ k: q.k, ans: q.a.slice(0, 3), v: a.v, m: raws.length ? 'smooth' : 'one', ch: a.chars, raw: raws.map(r => ({ b: r.b, s: r.s.map(r1) })) });
+    out.push(Object.assign({ k: q.k, ans: q.a.slice(0, 3), v: a.v, m: raws.length ? 'smooth' : 'one', ch: a.chars, raw: raws.map(r => ({ b: r.b, s: r.s.map(r1) })) }, a.del ? { del: a.del } : {}));
   });
   return out.length ? out : null;
 }

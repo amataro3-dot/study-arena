@@ -104,9 +104,9 @@
      近い字がないときは '?'。 小さな点だけのときは '.'(数字の小数点)
      返す: {ch, d(近さ。小さいほど近い), list(近い順の候補)} */
   const MISS = .155;            /* これより遠いと「?」 */
-  const PRE = 14;               /* しっかり くらべる字の数 */
+  const PRE = 24;               /* しっかり くらべる字の数 */
   /* CNT: 線の数のちがい1本ごとの遠さ / RR: 線を1本ずつくらべた ずれを、どれだけ足すか / RRB: そのめやす(これより合っていれば近くする) */
-  const RP = { CNT: .07, RR: .4, RRB: .12 };
+  const RP = { CNT: .07, RR: .4, RRB: .12, RRN: 12, SAME: 10 };
   /* 濁点・半濁点をつける: か+゛→が、は+゜→ぱ */
   const DK = 'かきくけこさしすせそたちつてとはひふへほカキクケコサシスセソタチツテトハヒフヘホウ', HK = 'はひふへほハヒフヘホ';
   const compose = (c, m) => m === 1 ? (c === 'ウ' ? 'ヴ' : DK.includes(c) ? String.fromCharCode(c.charCodeAt(0) + 1) : '') : m === 2 ? (HK.includes(c) ? String.fromCharCode(c.charCodeAt(0) + 2) : '') : c;
@@ -151,7 +151,7 @@
       const q1 = B => cloudDist(A, B, 0) + cloudDist(B, A, 0);
       const q = cs.map(c => [c, Math.min(q1(tcloud(c)), ...xclouds(c).map(x => q1(x.cl)))]).sort((a, b) => a[1] - b[1]);
       /* 線の数が同じ字は、ざっとくらべて遠くても、近い6字までは しっかり くらべる(書き方のくせで形がずれても、線の数は合いやすい) */
-      cs = [...new Set(q.slice(0, PRE).map(a => a[0]).concat(q.filter(a => DB[a[0]].length === n).slice(0, 6).map(a => a[0])))];
+      cs = [...new Set(q.slice(0, PRE).map(a => a[0]).concat(q.filter(a => DB[a[0]].length === n).slice(0, RP.SAME).map(a => a[0])))];
     }
     cs = cs.concat(cands.filter(c => has(c) && /[\u4e00-\u9fff]/.test(c)));
     for (const c of cs) {
@@ -167,7 +167,7 @@
     out.sort((a, b) => a[1] - b[1]);
     /* 近い6字は、線の数が同じなら、線を1本ずつくらべた ずれ(漢字の判定と同じやり方)も足して並べなおす
        (点の集まりだけでは見分けにくい「は・ほ・け」「D・p」などに効く) */
-    for (const t of out.slice(0, 6)) if (!/[\u4e00-\u9fff]/.test(t[0]) && DB[t[0]].length === n && n > 1) t[1] += RP.RR * (kanji(strokes, t[0], { mean: 9, max: 9 }).mean - RP.RRB);
+    for (const t of out.slice(0, RP.RRN)) if (!/[\u4e00-\u9fff]/.test(t[0]) && DB[t[0]].length === n && n > 1) t[1] += RP.RR * (kanji(strokes, t[0], { mean: 9, max: 9 }).mean - RP.RRB);
     out.sort((a, b) => a[1] - b[1]);
     /* 漢字の候補は、線を1本ずつくらべて形が合うときだけ選ぶ(でたらめな線が答えの漢字にならないように)。
        形が合う漢字があれば、それを選ぶ。なければ漢字以外(かな)の中から選ぶ */
@@ -297,9 +297,12 @@
     /* 長さのくらべ: お手本で はっきり長さがちがう2本は、書いた線でも同じ順(「土」と「士」、「未」と「末」を見分ける) */
     let lenOK = true;
     const TL = T0.map(s => plen(toPts(s))), DL = strokes.map(plen);
+    /* 向きが近い2本(横と横、縦と縦)だけくらべる(v=13。縦と横の長さは書き方のくせで変わりやすい) */
+    const TA = T0.map(s => { const p = toPts(s), q = p[p.length - 1]; return Math.atan2(q[1] - p[0][1], q[0] - p[0][0]); });
+    const par = (x, y) => { let d = Math.abs(TA[x] - TA[y]) % Math.PI; d = Math.min(d, Math.PI - d); return d < Math.PI / 6; };
     for (let i = 0; i < a.length && lenOK; i++) for (let j = 0; j < a.length; j++) {
       const ti = TL[a[i]], tj = TL[a[j]];
-      if (ti > tj * K.LEN && DL[i] <= DL[j]) { lenOK = false; break; }
+      if (ti > tj * K.LEN && DL[i] <= DL[j] && par(a[i], a[j])) { lenOK = false; break; }
     }
     const shape = mean <= (o.mean || K.MEAN) && max <= (o.max || K.MAX) && lenOK;
     const order = shape && a.every((j, i) => j === i);
