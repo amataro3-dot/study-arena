@@ -36,23 +36,33 @@
   /* ---------- 1字の読み取り($P: 点の集まりどうしをくらべる) ---------- */
   const NP = 40;
   /* 線の配列(点の配列の配列)→ 32点の集まり(大きさをそろえ、重心をまん中に) */
-  function cloud(strokes) {
-    /* 点だけの線(「i」の点など)は、少しだけ長さをもたせる */
-    strokes = strokes.map(p => p.length > 1 && plen(p) > .5 ? p : [p[0], [p[0][0] + 1.5, p[0][1] + 1.5]]);
-    const all = strokes.flat(), L = strokes.reduce((s, p) => s + plen(p), 0), I = L / (NP - 1);
-    /* 線の上を同じ間かくで歩いて点を打つ(線と線のあいだ=ペンを上げたところは数えない) */
-    const pts = [[strokes[0][0][0], strokes[0][0][1]]]; let D = 0;
-    for (const s of strokes) {
-      const q = s.map(a => [a[0], a[1]]);
-      for (let i = 1; i < q.length; i++) {
-        const d = Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
-        if (D + d >= I && d > 0) { const t = (I - D) / d, x = q[i - 1][0] + t * (q[i][0] - q[i - 1][0]), y = q[i - 1][1] + t * (q[i][1] - q[i - 1][1]); pts.push([x, y]); q.splice(i, 0, [x, y]); D = 0; }
-        else D += d;
-      }
+  /* 線の上に同じ間かくで n 個の点を打つ */
+  function walk(p, n) {
+    const L = plen(p), out = [];
+    if (n <= 1 || L === 0) { for (let k = 0; k < n; k++) out.push([p[0][0], p[0][1]]); return out; }
+    let i = 1, acc = 0;
+    for (let k = 0; k < n; k++) {
+      const want = L * k / (n - 1);
+      while (i < p.length - 1 && acc + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) < want) { acc += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); i++; }
+      const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) || 1, t = Math.max(0, Math.min(1, (want - acc) / d));
+      out.push([p[i - 1][0] + t * (p[i][0] - p[i - 1][0]), p[i - 1][1] + t * (p[i][1] - p[i - 1][1])]);
     }
-    while (pts.length < NP) { const e = strokes[strokes.length - 1]; pts.push([e[e.length - 1][0], e[e.length - 1][1]]); }
-    pts.length = NP;
-    const b = bbox(all), s = Math.max(b.w, b.h) || 1;
+    return out;
+  }
+  /* 点の集まりにする。線ごとの点の数は「線の長さ + 字の大きさ×CW.K」に合わせる
+     (「う」の上の点や「゛」のような短い線も、ちゃんと数に入るように) */
+  const CW = { K: .25 };
+  let MKS = .55;              /* ゛゜と見る線の大きさ(字の大きさに対して) */
+  function cloud(strokes) {
+    strokes = strokes.map(p => p.length > 1 && plen(p) > .5 ? p : [p[0], [p[0][0] + 1.5, p[0][1] + 1.5]]);
+    const all = strokes.flat(), b = bbox(all), s = Math.max(b.w, b.h) || 1;
+    const w = strokes.map(p => plen(p) + s * CW.K), W = w.reduce((a, c) => a + c, 0);
+    const cnt = w.map(v => Math.max(1, Math.floor(v / W * NP)));
+    let rest = NP - cnt.reduce((a, c) => a + c, 0);
+    const order = w.map((v, i) => [v / W * NP - Math.floor(v / W * NP), i]).sort((x, y) => y[0] - x[0]);
+    for (let k = 0; rest > 0; k = (k + 1) % order.length, rest--) cnt[order[k][1]]++;
+    for (let k = order.length - 1; rest < 0; k = (k - 1 + order.length) % order.length) if (cnt[order[k][1]] > 1) { cnt[order[k][1]]--; rest++; }
+    const pts = strokes.flatMap((p, i) => walk(p, cnt[i])).slice(0, NP);
     let cx = 0, cy = 0; for (const [x, y] of pts) { cx += x; cy += y; } cx /= NP; cy /= NP;
     return pts.map(([x, y]) => [(x - cx) / s, (y - cy) / s]);
   }
@@ -73,6 +83,10 @@
   }
   const tcache = {};
   const tcloud = c => tcache[c] || (tcache[c] = cloud(DB[c].map(toPts)));
+  /* 本物の手書きのお手本(1字に いくつでも)。data/hand.js から入る。きれいなお手本とあわせて、いちばん近いものを使う */
+  const XT = {}, xcache = {};
+  G.SA_HAND = o => { for (const c in o) { XT[c] = (XT[c] || []).concat(o[c].map(t => t.map(p => { const q = []; for (let i = 0; i < p.length; i += 2) q.push([p[i], p[i + 1]]); return q; }))); delete xcache[c]; } };
+  const xclouds = c => xcache[c] || (xcache[c] = (XT[c] || []).map(t => ({ n: t.length, cl: cloud(t), s: t })));
   /* 濁点・半濁点のある字 */
   const DAKU = 'がぎぐげござじずぜぞだぢづでどばびぶべぼガギグゲゴザジズゼゾダヂヅデドバビブベボヴ', HANDAKU = 'ぱぴぷぺぽパピプペポ';
   /* 右上の小さな線を見る: 2本の短い線 → 1(゛) / 小さな丸 → 2(゜) / なし → 0 */
@@ -89,23 +103,71 @@
   /* 書いた線(点の配列の配列。0〜109 のマス)を、候補の字の中でいちばん近い字にする。
      近い字がないときは '?'。 小さな点だけのときは '.'(数字の小数点)
      返す: {ch, d(近さ。小さいほど近い), list(近い順の候補)} */
-  const MISS = .155;           /* これより遠いと「?」 */
+  const MISS = .155;            /* これより遠いと「?」 */
+  const PRE = 14;               /* しっかり くらべる字の数 */
+  /* CNT: 線の数のちがい1本ごとの遠さ / RR: 線を1本ずつくらべた ずれを、どれだけ足すか / RRB: そのめやす(これより合っていれば近くする) */
+  const RP = { CNT: .07, RR: .4, RRB: .12 };
+  /* 濁点・半濁点をつける: か+゛→が、は+゜→ぱ */
+  const DK = 'かきくけこさしすせそたちつてとはひふへほカキクケコサシスセソタチツテトハヒフヘホウ', HK = 'はひふへほハヒフヘホ';
+  const compose = (c, m) => m === 1 ? (c === 'ウ' ? 'ヴ' : DK.includes(c) ? String.fromCharCode(c.charCodeAt(0) + 1) : '') : m === 2 ? (HK.includes(c) ? String.fromCharCode(c.charCodeAt(0) + 2) : '') : c;
+  /* 右上の小さな線(゛゜)を探す → [{base(残りの線), m(1 ゛ / 2 ゜), w(信じる度合い。小さいほど信じる)}]
+     ゛は最後の2本(またはつなげて書いた1本)、゜は最後の1本の小さな丸 */
+  function markTries(strokes) {
+    const n = strokes.length, out = []; if (n < 2) return out;
+    const B = bbox(strokes.flat()), S = Math.max(B.w, B.h) || 1;
+    const I = strokes.map(p => { const b = bbox(p), sz = Math.max(b.w, b.h); return { sz, small: sz < S * MKS, tr: b.x + b.w / 2 > B.x + B.w * .55 && b.y + b.h / 2 < B.y + B.h * .45, close: Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]), L: plen(p) }; });
+    const t = I[n - 1];
+    if (t.small && t.tr) {
+      if (t.sz > S * .05 && t.close < t.sz * .6 && t.L > t.sz * 2.2) out.push({ base: strokes.slice(0, -1), m: 2, w: .85 });
+      else {
+        if (n >= 3 && I[n - 2].small && I[n - 2].tr) out.push({ base: strokes.slice(0, -2), m: 1, w: .85 });
+        out.push({ base: strokes.slice(0, -1), m: 1, w: 1.05 });   /* ゛をつなげて1本で書いた */
+      }
+    }
+    return out;
+  }
+  /* かなの濁点・半濁点は、ふつうに読むのに加えて「右上の小さな線を外して もとの字(か・は など)を読み、゛゜をつける」も ためし、
+     近いほうにする(お手本どうしでくらべるより、濁点の字を見分けやすい) */
   function read(strokes, cands, opt = {}) {
     strokes = strokes.filter(p => p.length);
     if (!strokes.length) return { ch: '', d: 1, list: [] };
     const b = bbox(strokes.flat());
     if (opt.dot && Math.max(b.w, b.h) < 16) return { ch: '.', d: 0, list: [] };
+    let best = read1(strokes, cands, opt);
+    if (!cands.some(c => DAKU.includes(c) || HANDAKU.includes(c))) return best;
+    for (const t of markTries(strokes)) {
+      const cs = cands.filter(c => !DAKU.includes(c) && !HANDAKU.includes(c) && cands.includes(compose(c, t.m)));
+      if (!cs.length || !t.base.length) continue;
+      const r = read1(t.base, cs, opt);
+      if (r.ch && r.ch !== '?' && (best.ch === '?' || r.d * t.w < best.d)) best = Object.assign(r, { ch: compose(r.ch, t.m), d: r.d * t.w });
+    }
+    return best;
+  }
+  function read1(strokes, cands, opt = {}) {
     const A = cloud(strokes), n = strokes.length, out = [], mk = marks(strokes);
-    for (const c of cands) {
-      if (!has(c)) continue;
+    /* 速くするため: まず ざっと くらべて(はじまり1か所だけ)、近い字 PRE 個だけを しっかり くらべる */
+    let cs = cands.filter(c => has(c) && !/[\u4e00-\u9fff]/.test(c));
+    if (cs.length > PRE) {
+      const q1 = B => cloudDist(A, B, 0) + cloudDist(B, A, 0);
+      const q = cs.map(c => [c, Math.min(q1(tcloud(c)), ...xclouds(c).map(x => q1(x.cl)))]).sort((a, b) => a[1] - b[1]);
+      /* 線の数が同じ字は、ざっとくらべて遠くても、近い6字までは しっかり くらべる(書き方のくせで形がずれても、線の数は合いやすい) */
+      cs = [...new Set(q.slice(0, PRE).map(a => a[0]).concat(q.filter(a => DB[a[0]].length === n).slice(0, 6).map(a => a[0])))];
+    }
+    cs = cs.concat(cands.filter(c => has(c) && /[\u4e00-\u9fff]/.test(c)));
+    for (const c of cs) {
       const tn = DB[c].length;
       /* 線の数がちがうほど、少し遠くする(つなげて書いても読めるくらいに軽く) */
-      let d = match(A, tcloud(c)) * (1 + .07 * Math.min(4, Math.abs(n - tn)));
+      let d = match(A, tcloud(c)) * (1 + RP.CNT * Math.min(4, Math.abs(n - tn)));
+      for (const x of xclouds(c)) d = Math.min(d, match(A, x.cl) * (1 + RP.CNT * Math.min(4, Math.abs(n - x.n))));
       /* 右上の「゛」「゜」らしい小さな線があれば、濁点・半濁点のある字を近くする(ないときは遠くする) */
       const cm = DAKU.includes(c) ? 1 : HANDAKU.includes(c) ? 2 : 0;
       if (mk === cm) d *= .82; else if (mk || cm) d *= 1.2;
       out.push([c, d]);
     }
+    out.sort((a, b) => a[1] - b[1]);
+    /* 近い6字は、線の数が同じなら、線を1本ずつくらべた ずれ(漢字の判定と同じやり方)も足して並べなおす
+       (点の集まりだけでは見分けにくい「は・ほ・け」「D・p」などに効く) */
+    for (const t of out.slice(0, 6)) if (!/[\u4e00-\u9fff]/.test(t[0]) && DB[t[0]].length === n && n > 1) t[1] += RP.RR * (kanji(strokes, t[0], { mean: 9, max: 9 }).mean - RP.RRB);
     out.sort((a, b) => a[1] - b[1]);
     /* 漢字の候補は、線を1本ずつくらべて形が合うときだけ選ぶ(でたらめな線が答えの漢字にならないように)。
        形が合う漢字があれば、それを選ぶ。なければ漢字以外(かな)の中から選ぶ */
@@ -231,10 +293,16 @@
         cx.stroke();
       }
     }
-    const pos = e => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(S, (e.clientX - r.left) / r.width * S)), Math.max(0, Math.min(S, (e.clientY - r.top) / r.height * S))]; };
+    /* わくから少しはみ出しても、線の形はそのまま残す(はしで止めると「う」「ら」の下が切れて読めなくなる) */
+    const lim = (v, a, b) => Math.max(a, Math.min(b, v));
+    const pos = e => { const r = cv.getBoundingClientRect(); return [lim((e.clientX - r.left) / r.width * S, -S * .4, S * 1.4), lim((e.clientY - r.top) / r.height * S, -S * .4, S * 1.4)]; };
     const idle = () => { clearTimeout(timer); const w = typeof o.wait === 'function' ? o.wait(strokes) : o.wait; if (w && strokes.length && o.onIdle) timer = setTimeout(() => o.onIdle(strokes.slice()), w); };
-    cv.addEventListener('pointerdown', e => { e.preventDefault(); clearTimeout(timer); try { cv.setPointerCapture(e.pointerId); } catch (x) { } cur = [pos(e)]; draw(); });
-    cv.addEventListener('pointermove', e => { if (!cur) return; e.preventDefault(); const p = pos(e), q = cur[cur.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > .6) { cur.push(p); draw(); } });
+    const seg = (q, p) => { cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = o.ink || '#26324d'; cx.lineWidth = lw; cx.beginPath(); cx.moveTo(q[0] * k, q[1] * k); cx.lineTo(p[0] * k + (p === q ? .1 : 0), p[1] * k); cx.stroke(); };
+    cv.addEventListener('pointerdown', e => { e.preventDefault(); clearTimeout(timer); try { cv.setPointerCapture(e.pointerId); } catch (x) { } cur = [pos(e)]; seg(cur[0], cur[0]); });
+    cv.addEventListener('pointermove', e => {
+      if (!cur) return; e.preventDefault();
+      for (const ev of (e.getCoalescedEvents ? e.getCoalescedEvents() : null) || [e]) { const p = pos(ev), q = cur[cur.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > .6) { cur.push(p); seg(q, p); } }
+    });
     const up = () => { if (!cur) return; strokes.push(cur.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10])); cur = null; draw(); o.onChange && o.onChange(strokes.slice()); idle(); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
@@ -245,6 +313,147 @@
       clear() { clearTimeout(timer); strokes = []; cur = null; draw(); o.onChange && o.onChange([]); },
       set(s) { strokes = (s || []).map(p => p.slice()); draw(); },
       stop() { clearTimeout(timer); },
+    };
+  }
+
+  /* ---------- スラスラ書き: 続けて書いた線を、1字ずつに分けて読む ----------
+     strokes: 横長のわくの線(高さは 0〜109、横は長い。左から書く)
+     readFn(線) → {ch, d}(Ink.read と同じ形。'?' は読めない)
+     o.dot: 小さな点を「.」にする(数字) / o.key(線): キャッシュ用の線の名前 / o.cache: 読んだ結果をためておく入れ物
+     返す: 左から順に [{ch, d, idx(線の番号), x0, x1}]
+     やり方: ①横に重なる線をまとめて「かたまり」にする ②となりどうしのかたまりを 1〜4 個合わせて1字にする分け方を
+     全部ためし(動的計画法)、読んだ字の近さの合計がいちばん小さい分け方を選ぶ(「い」「け」「に」や「゛」もこれで1字になる) */
+  const SEG = { ASP: .6, ASPT: .45, MUL: .7, LAM: 0, WIDE: 1.55, GAP: 1, TINY: .2, MAXK: 4 };
+  const acache = {};
+  const aspect = c => acache[c] || (acache[c] = (() => { const b = bbox(DB[c].map(toPts).flat()); return Math.max(b.w, 13) / Math.max(b.h, 13); })());
+  function segment(strokes, readFn, o = {}) {
+    const n = strokes.length; if (!n) return [];
+    /* o.fixed: 1字と決まっている線の組([線の番号…]。「小」を押した字など)。ほかの線とは合わせない */
+    const fx = (o.fixed || []).filter(g => g.length && g.every(i => i < n)), inFx = new Set(fx.flat());
+    const st = strokes.map((p, i) => { const b = bbox(p); return { i, x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h }; }).filter(s => !inFx.has(s.i)).sort((a, b) => a.x0 - b.x0 || a.x1 - b.x1);
+    /* ① かたまり: 横の重なりが、細いほうの幅の4割以上なら同じかたまり */
+    const bl = [];
+    for (const s of st) {
+      const c = bl[bl.length - 1], w = Math.max(3, s.x1 - s.x0);
+      if (c) { const ov = Math.min(c.x1, s.x1) - Math.max(c.x0, s.x0), cw = Math.max(3, c.x1 - c.x0); if (ov >= .4 * Math.min(w, cw) || (s.x0 + s.x1) / 2 < c.x1 - 1) { c.idx.push(s.i); c.x1 = Math.max(c.x1, s.x1); c.y0 = Math.min(c.y0, s.y0); c.y1 = Math.max(c.y1, s.y1); continue; } }
+      bl.push({ idx: [s.i], x0: s.x0, x1: s.x1, y0: s.y0, y1: s.y1 });
+    }
+    for (const g of fx) { const b = bbox(g.flatMap(i => strokes[i])); bl.push({ idx: g.slice(), x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h, fixed: true }); }
+    bl.sort((a, b) => a.x0 - b.x0 || a.x1 - b.x1);
+    /* 字の大きさのめやす(いちばん高いかたまり) */
+    const em = Math.max(30, ...bl.map(b => Math.max(b.y1 - b.y0, (b.x1 - b.x0) * .8)));
+    /* かなの「゛」「゜」: 前の字の右上にある小さなかたまりは、前の字にくっつける */
+    if (o.marks) for (let i = 1; i < bl.length; i++) {
+      const b = bl[i], p = bl[i - 1];
+      if (!b.fixed && !p.fixed && Math.max(b.x1 - b.x0, b.y1 - b.y0) < em * .3 && (b.y0 + b.y1) / 2 < p.y0 + (p.y1 - p.y0) * .45 && b.x0 - p.x1 < em * .35) {
+        p.idx.push(...b.idx); p.x1 = Math.max(p.x1, b.x1); p.y0 = Math.min(p.y0, b.y0); p.y1 = Math.max(p.y1, b.y1); bl.splice(i, 1); i--;
+      }
+    }
+    const m = bl.length, best = new Array(m + 1).fill(1e9), from = new Array(m + 1).fill(0), res = new Array(m + 1);
+    best[0] = 0;
+    const cache = o.cache || {}, keyOf = o.key || (p => p.length + ':' + p[0] + ':' + p[p.length - 1]);
+    for (let e = 1; e <= m; e++) for (let k = 1; k <= Math.min(SEG.MAXK, e); k++) {
+      const g = bl.slice(e - k, e), x0 = Math.min(...g.map(b => b.x0)), x1 = Math.max(...g.map(b => b.x1)), y0 = Math.min(...g.map(b => b.y0)), y1 = Math.max(...g.map(b => b.y1));
+      if (k > 1) {
+        if (g.some(b => b.fixed)) continue;                     /* 決まった字は、ほかと合わせない */
+        if (x1 - x0 > em * SEG.WIDE) break;                      /* 1字にしては横に長すぎる */
+        let far = false; for (let t = 1; t < k; t++) if (g[t].x0 - Math.max(...g.slice(0, t).map(b => b.x1)) > em * SEG.GAP) far = true;
+        if (far) break;                                          /* あいだが空きすぎ(べつの字) */
+      }
+      const idx = g.flatMap(b => b.idx).sort((a, b) => a - b), sz = Math.max(x1 - x0, y1 - y0);
+      let r;
+      if (o.dot && k === 1 && sz < em * SEG.TINY) r = { ch: '.', d: 0 };
+      else {
+        const key = idx.map(i => keyOf(strokes[i])).join('|');
+        /* o.need: 読む前に「まだ読んでいない字」を集めるだけ(読むのは呼んだほうが少しずつ行う) */
+        if (!cache[key] && o.need) { o.need.push({ key, idx }); r = { ch: '?', d: 1 }; }
+        else r = cache[key] || (cache[key] = readFn(idx.map(i => strokes[i])));
+        r = { ch: r.ch, d: r.ch === '?' ? Math.max(.3, r.d) : r.d };
+        if (sz < em * SEG.TINY) r.d += .12;                    /* 小さすぎる字は、となりと合わせやすく */
+        /* 形の縦横の割合がお手本とちがうほど遠くする(「66」を横長の「9」と読まないように) */
+        if (r.ch !== '?' && has(r.ch)) { const ga = Math.max(x1 - x0, em * .12) / Math.max(y1 - y0, em * .12), ta = aspect(r.ch); r.d += SEG.ASP * Math.max(0, Math.abs(Math.log(ga / ta)) - SEG.ASPT); }
+      }
+      const c = best[e - k] + r.d * (1 + SEG.MUL * (k - 1)) + SEG.LAM;
+      if (c < best[e]) { best[e] = c; from[e] = e - k; res[e] = { ch: r.ch, d: r.d, idx, x0, x1 }; }
+    }
+    const out = []; for (let e = m; e > 0; e = from[e]) out.unshift(res[e]);
+    return out;
+  }
+  /* 横長のわくの1字分の線を、1字のマス(0〜109)に入れなおす(みんなの答えで1字ずつ並べるため) */
+  function toCell(strokes) {
+    const b = bbox(strokes.flat()), s = Math.min(1, 100 / Math.max(1, b.w)), cx = b.x + b.w / 2;
+    return strokes.map(p => p.map(([x, y]) => [Math.round((54.5 + (x - cx) * s) * 10) / 10, y]));
+  }
+
+  /* ---------- 横長の書くわく(スラスラ書き) ----------
+     o.w, o.h: 見た目の大きさ(px)。線は 高さ 0〜109 のマス、横は左からの長さ(同じ単位)。右に書きすすむと、見えるところが左へずれる
+     o.onChange(strokes): 線がふえた・へったとき / o.ink: 線の色
+     返す: {strokes(), set(s), remove(番号の配列), clear(), view(x), marks(下線[{x0,x1,bad}]), gap(x0,x1 か null), stop()} */
+  function wpad(el, o = {}) {
+    const S = 109, W = o.w || 340, H = o.h || 150, dpr = Math.min(3, G.devicePixelRatio || 1), cv = document.createElement('canvas');
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.className = 'inkc';
+    el.appendChild(cv);
+    const cx = cv.getContext('2d'), k = H * dpr / S, VW = S * W / H, lw = (o.width || 5.2) * dpr * H / 212 * 1.25;
+    let strokes = [], cur = null, ox = 0, ul = [], gp = null;
+    function draw() {
+      cx.clearRect(0, 0, cv.width, cv.height);
+      cx.save(); cx.translate(-ox * k, 0);
+      /* 前に消した字のところ(点線の四角) */
+      if (gp) { cx.setLineDash([5 * dpr, 4 * dpr]); cx.strokeStyle = '#d63a2f'; cx.lineWidth = 1.5 * dpr; cx.strokeRect(gp[0] * k, 12 * k, (gp[1] - gp[0]) * k, 85 * k); cx.setLineDash([]); }
+      /* 読みとった字の下線(1字ごと。読めない字は赤) */
+      cx.lineCap = 'round';
+      for (const u of ul) { cx.strokeStyle = u.bad ? '#d63a2f' : '#9aa6bd'; cx.lineWidth = (u.bad ? 3 : 2) * dpr; cx.beginPath(); cx.moveTo((u.x0 + 1.5) * k, 103 * k); cx.lineTo((u.x1 - 1.5) * k, 103 * k); cx.stroke(); }
+      cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = o.ink || '#26324d'; cx.lineWidth = lw;
+      for (const p of strokes.concat(cur ? [cur] : [])) {
+        cx.beginPath(); cx.moveTo(p[0][0] * k, p[0][1] * k);
+        if (p.length === 1) cx.lineTo(p[0][0] * k + .1, p[0][1] * k);
+        for (let i = 1; i < p.length; i++) cx.lineTo(p[i][0] * k, p[i][1] * k);
+        cx.stroke();
+      }
+      cx.restore();
+    }
+    /* わくから少しはみ出しても、線の形はそのまま残す */
+    const lim = (v, a, b) => Math.max(a, Math.min(b, v));
+    const pos = e => { const r = cv.getBoundingClientRect(); return [ox + lim((e.clientX - r.left) / r.width * VW, -S * .3, VW + S * .3), lim((e.clientY - r.top) / r.height * S, -S * .4, S * 1.4)]; };
+    /* 見えるところを、なめらかに to へずらす */
+    let st = 0, anim = 0;
+    const slide = to => { cancelAnimationFrame(anim); const from = ox, t0 = performance.now(); const f = t => { const u = Math.min(1, (t - t0) / 220); ox = from + (to - from) * (1 - (1 - u) * (1 - u)); draw(); if (u < 1) anim = requestAnimationFrame(f); }; anim = requestAnimationFrame(f); };
+    /* 書いているあいだは、新しいところだけ描く(全部描きなおすと、スマホで線がおくれる) */
+    const seg = (q, p) => { cx.save(); cx.translate(-ox * k, 0); cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = o.ink || '#26324d'; cx.lineWidth = lw; cx.beginPath(); cx.moveTo(q[0] * k, q[1] * k); cx.lineTo(p[0] * k + (p === q ? .1 : 0), p[1] * k); cx.stroke(); cx.restore(); };
+    cv.addEventListener('pointerdown', e => { e.preventDefault(); clearTimeout(st); cancelAnimationFrame(anim); try { cv.setPointerCapture(e.pointerId); } catch (x) { } cur = [pos(e)]; seg(cur[0], cur[0]); o.onDown && o.onDown(); });
+    cv.addEventListener('pointermove', e => {
+      if (!cur) return; e.preventDefault();
+      for (const ev of (e.getCoalescedEvents ? e.getCoalescedEvents() : null) || [e]) { const p = pos(ev), q = cur[cur.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > .6) { cur.push(p); seg(q, p); } }
+    });
+    const up = () => {
+      if (!cur) return;
+      const p = cur.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]); strokes.push(p); cur = null; gp = null;
+      draw(); o.onChange && o.onChange(strokes.slice());
+      /* 右のはしの近くまで書いたら、手を止めたときに、見えるところを左へずらす(書いた字が左へ寄る)。
+         字のとちゅうでずれないように、少し待ってから */
+      clearTimeout(st);
+      st = setTimeout(() => { const r = Math.max(...strokes.flat().map(q => q[0])); if (r > ox + VW * .72) slide(Math.max(0, r - VW * .45)); }, 600);
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    /* 書いた字がぜんぶ見えるところ(右はしが見えるように) */
+    const fit = () => { const r = strokes.length ? Math.max(...strokes.flat().map(q => q[0])) : 0; ox = Math.max(0, Math.min(ox, r - VW * .3), r - VW * .78); if (!strokes.length) ox = 0; };
+    draw();
+    return {
+      strokes: () => strokes.slice(),
+      set(s) { strokes = (s || []).map(p => p.slice()); gp = null; fit(); draw(); },
+      busy: () => !!cur,
+      remove(ids) { const del = new Set(ids); strokes = strokes.filter((_, i) => !del.has(i)); fit(); draw(); o.onChange && o.onChange(strokes.slice()); },
+      clear() { strokes = []; cur = null; ox = 0; ul = []; gp = null; draw(); o.onChange && o.onChange([]); },
+      /* x のあたりが見えるようにする */
+      view(x) { if (x < ox + VW * .1 || x > ox + VW * .9) ox = Math.max(0, x - VW * .5); draw(); },
+      marks(m) { ul = m || []; draw(); },
+      gap(x0, x1) { gp = x0 == null ? null : [x0, x1]; draw(); },
+      /* 次に書くところのめやす(いちばん右の字の右) */
+      end: () => strokes.length ? Math.max(...strokes.flat().map(q => q[0])) : 0,
+      stop() { clearTimeout(st); cancelAnimationFrame(anim); },
+      off: () => ox,
+      VW,
     };
   }
 
@@ -266,5 +475,13 @@
   /* お手本の線(書き順アニメにも使う) */
   const model = ch => (DB[ch] || []).map(toPts);
 
-  G.Ink = { read, kanji, similar, near, pad, load, loadGrades, enc, dec, svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K };
+  /* 1字ずつ書くとき、字を書いて手を止めたあとに書いた「゛」「゜」だけの線か(右上の小さな線 1〜2本) → 0 / 1(゛) / 2(゜) */
+  function lateMark(strokes) {
+    if (!strokes.length || strokes.length > 2) return 0;
+    for (const p of strokes) { const b = bbox(p); if (Math.max(b.w, b.h) > 45 || b.x + b.w / 2 < 52 || b.y + b.h / 2 > 55) return 0; }
+    const p = strokes[0], b = bbox(p), sz = Math.max(b.w, b.h);
+    if (strokes.length === 1 && sz > 5 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < sz * .6 && plen(p) > sz * 2.2) return 2;
+    return 1;
+  }
+  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, warm: c => { if (has(c)) tcloud(c); }, read, kanji, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, dec, svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
 })(typeof window !== 'undefined' ? window : globalThis);

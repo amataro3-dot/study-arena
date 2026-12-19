@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const run = f => vm.runInThisContext(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), { filename: f });
-run('ink.js');
+run('ink.js'); if (process.env.MKS) globalThis.Ink._mks(+process.env.MKS); if (process.env.CW) Object.assign(globalThis.Ink._CW, JSON.parse(process.env.CW)); if (process.env.RP) Object.assign(globalThis.Ink._RP, JSON.parse(process.env.RP));
 for (const f of ['base', 'kanji1', 'kanji2', 'kanji3', 'kanji4', 'kanji5', 'kanji6']) run('data/' + f + '.js');
 const Ink = globalThis.Ink, DB = Ink._DB;
 

@@ -156,6 +156,13 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .pad.big{width:236px;height:236px}
 .pad .pf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pad .inkc{position:absolute;inset:0;touch-action:none}
+.pad.wide{width:auto;height:176px;margin:4px 2px 0}
+.mode{display:flex;justify-content:flex-end;gap:4px;margin:8px 2px 0}
+.mode button{position:relative;font-size:12.5px;padding:3px 10px;color:var(--sub)}
+.mode button.on{color:var(--ink)}
+.mode .ring{position:absolute;inset:-2px -1px;width:calc(100% + 2px);height:calc(100% + 4px);pointer-events:none}
+.ans .box b{font-weight:normal}
+.ans .box b.bad{color:var(--me)}
 .side{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
 .side .btn{flex:1;font-size:15px;padding:4px 6px}
 .hint{font-size:11.5px;color:var(--sub);margin:8px 2px 0;line-height:1.5}
@@ -274,3 +281,7 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .cf svg{width:100%;height:100%}
 @keyframes cf{from{opacity:0;transform:translateY(-30px) scale(.6)}to{opacity:1;transform:none}}
 .score.full .dl{margin-left:-32px}
+.lgt{width:100%;height:120px;margin-top:10px;font-size:10px}
+.inks{display:flex;flex-direction:column;align-items:center;gap:5px;margin-top:22px}
+.inks small{font-size:11.5px;color:var(--sub)}
+.inks .btn:disabled{opacity:.7}
