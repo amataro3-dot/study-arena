@@ -58,6 +58,8 @@
 - `prog/<uid>`: 答えた数(ほかの人の進み具合) / `ans/<uid>`: 点数・時間・1問ずつの点・答えの字・書いた線
 - `sr`: 公式戦のとちゅう(rounds、hist/<回>: その回のポイント)
 - 採点はそれぞれのスマホが自分の答えで行う(全部 自動)
+- `sa-hand`: 遊んだ人の手書きのお手本(v=14〜)。`{t, d}`(d は `{字: [Ink.enc の形, …]}` の JSON 文字列)。muddys-notes の GitHub Actions(`tools/build_sa_hand.py`)が1時間ごとに作りなおして上げる。ゲームは始めるときに読んで(`Ink.setHand`)、端末にも覚えておく(localStorage の `sa-hand`)。ルールは読むだけ: `"sa-hand": { ".read": true, ".write": false }`
+- テストでためすとき: `HAND=お手本.json node tests/ink-test.mjs`(real-test・seg-test も同じ)
 
 ## 版を上げるとき
 

@@ -892,20 +892,30 @@ function watchGone() {
 /* テスト中の時計で、管理者は結果に進めるか見る */
 setInterval(() => { if (room && room.state === 'test') hostCheck(); }, 1000);
 
+/* ===== 遊んだ人の手書きのお手本(v=14) =====
+   Firebase の sa-hand に {t, d}(d は {字: [Ink.enc の形, …]} の JSON 文字列)。muddys-notes の GitHub Actions が1時間ごとに作りなおす。
+   前に読んだものは この端末に覚えておいて、すぐ使う(つながらないときも効く) */
+function useHand(d) { try { Ink.setHand(JSON.parse(d)); return true; } catch (e) { console.warn('sa-hand', e); return false; } }
+function loadHand() {
+  const old = LS.get('sa-hand'); if (old) useHand(old);
+  if (!db) return;
+  db.ref('sa-hand').once('value').then(s => { const v = s.val(); if (v && typeof v.d === 'string' && v.d !== old && useHand(v.d)) LS.set('sa-hand', v.d); }).catch(() => { });
+}
+
 /* ===== はじめに: Firebase につなぐ(だめでも、ひとりで練習はできる) ===== */
 function boot() {
-  if (typeof firebase === 'undefined' || typeof firebaseConfig === 'undefined') return home(T('オンライン対戦に今つなげません(ひとりで練習はできます)'));
+  if (typeof firebase === 'undefined' || typeof firebaseConfig === 'undefined') { loadHand(); return home(T('オンライン対戦に今つなげません(ひとりで練習はできます)')); }
   try {
     firebase.initializeApp(firebaseConfig);
     /* App Check: このサイトから来たアクセスだと証明する(サイトキーは公開してよいもの。失敗してもゲームは続ける) */
     try { firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(APP_CHECK_KEY), true); } catch (e) { console.warn('App Check', e); }
     db = firebase.database();
     db.ref('.info/serverTimeOffset').on('value', s => { off = s.val() || 0; });
-  } catch (e) { console.warn(e); db = null; return home(T('オンライン対戦に今つなげません(ひとりで練習はできます)')); }
+  } catch (e) { console.warn(e); db = null; loadHand(); return home(T('オンライン対戦に今つなげません(ひとりで練習はできます)')); }
   app.innerHTML = `<div class="loading">${logo(true)}<p>${T('接続中…')}</p></div>`;
   /* 見えない匿名ログイン。uid をそのままプレイヤーのIDにする */
   let started = false;
-  const go = () => { if (started) return; started = true; home(); autoEnter(); };
+  const go = () => { if (started) return; started = true; loadHand(); home(); autoEnter(); };
   try { firebase.auth().signInAnonymously().then(c => { if (c && c.user && c.user.uid) me.id = c.user.uid; }).catch(e => console.warn('ログインできませんでした', e)).then(go); } catch (e) { go(); }
   setTimeout(go, 8000);
 }

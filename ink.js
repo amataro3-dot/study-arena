@@ -83,9 +83,13 @@
   }
   const tcache = {};
   const tcloud = c => tcache[c] || (tcache[c] = cloud(DB[c].map(toPts)));
-  /* 本物の手書きのお手本(1字に いくつでも)。data/hand.js から入る。きれいなお手本とあわせて、いちばん近いものを使う */
+  /* 本物の手書きのお手本(1字に いくつでも)。テストの G.SA_HAND か、ゲームの setHand(Firebase の sa-hand)から入る。きれいなお手本とあわせて、いちばん近いものを使う */
   const XT = {}, xcache = {};
+  /* 遊んだ人の手書きのお手本(Firebase の sa-hand。1時間ごとに作りなおす。v=14)。{字: [Ink.enc の形, …]}。前のものと入れかえる */
+  const setHand = o => { for (const c in XT) delete XT[c]; for (const c in xcache) delete xcache[c];
+    for (const c in o) if (Array.isArray(o[c])) XT[c] = o[c].map(dec).filter(t => t.length && t.every(p => p.length)); };
   G.SA_HAND = o => { for (const c in o) { XT[c] = (XT[c] || []).concat(o[c].map(t => t.map(p => { const q = []; for (let i = 0; i < p.length; i += 2) q.push([p[i], p[i + 1]]); return q; }))); delete xcache[c]; } };
+  const HN = 2;                 /* 本物の手書きのお手本を、1字につき いくつ しっかり くらべるか */
   const xclouds = c => xcache[c] || (xcache[c] = (XT[c] || []).map(t => ({ n: t.length, cl: cloud(t), s: t })));
   /* 濁点・半濁点のある字 */
   const DAKU = 'がぎぐげござじずぜぞだぢづでどばびぶべぼガギグゲゴザジズゼゾダヂヅデドバビブベボヴ', HANDAKU = 'ぱぴぷぺぽパピプペポ';
@@ -147,9 +151,11 @@
     const A = cloud(strokes), n = strokes.length, out = [], mk = marks(strokes);
     /* 速くするため: まず ざっと くらべて(はじまり1か所だけ)、近い字 PRE 個だけを しっかり くらべる */
     let cs = cands.filter(c => has(c) && !/[\u4e00-\u9fff]/.test(c));
+    const q1 = B => cloudDist(A, B, 0) + cloudDist(B, A, 0);
+    /* 本物の手書きのお手本は、ざっとくらべて近い HN 個だけを しっかり くらべる(全部くらべると重い。v=14) */
+    const hq = {}, hbest = c => hq[c] || (hq[c] = xclouds(c).filter(x => Math.abs(x.n - n) <= 1).map(x => [x, q1(x.cl)]).sort((a, b) => a[1] - b[1]));
     if (cs.length > PRE) {
-      const q1 = B => cloudDist(A, B, 0) + cloudDist(B, A, 0);
-      const q = cs.map(c => [c, Math.min(q1(tcloud(c)), ...xclouds(c).map(x => q1(x.cl)))]).sort((a, b) => a[1] - b[1]);
+      const q = cs.map(c => [c, Math.min(q1(tcloud(c)), ...hbest(c).map(x => x[1]))]).sort((a, b) => a[1] - b[1]);
       /* 線の数が同じ字は、ざっとくらべて遠くても、近い6字までは しっかり くらべる(書き方のくせで形がずれても、線の数は合いやすい) */
       cs = [...new Set(q.slice(0, PRE).map(a => a[0]).concat(q.filter(a => DB[a[0]].length === n).slice(0, RP.SAME).map(a => a[0])))];
     }
@@ -158,7 +164,7 @@
       const tn = DB[c].length;
       /* 線の数がちがうほど、少し遠くする(つなげて書いても読めるくらいに軽く) */
       let d = match(A, tcloud(c)) * (1 + RP.CNT * Math.min(4, Math.abs(n - tn)));
-      for (const x of xclouds(c)) d = Math.min(d, match(A, x.cl) * (1 + RP.CNT * Math.min(4, Math.abs(n - x.n))));
+      for (const [x] of hbest(c).slice(0, HN)) d = Math.min(d, match(A, x.cl) * (1 + RP.CNT * Math.min(4, Math.abs(n - x.n))));
       /* 右上の「゛」「゜」らしい小さな線があれば、濁点・半濁点のある字を近くする(ないときは遠くする) */
       const cm = DAKU.includes(c) ? 1 : HANDAKU.includes(c) ? 2 : 0;
       if (mk === cm) d *= .82; else if (mk || cm) d *= 1.2;
@@ -534,5 +540,5 @@
     if (strokes.length === 1 && sz > 5 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < sz * .6 && plen(p) > sz * 2.2) return 2;
     return 1;
   }
-  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, warm: c => { if (has(c)) tcloud(c); }, read, kanji, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, dec, svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
+  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, warm: c => { if (has(c)) tcloud(c); }, read, kanji, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
 })(typeof window !== 'undefined' ? window : globalThis);

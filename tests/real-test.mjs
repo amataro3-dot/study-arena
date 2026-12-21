@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const run = f => vm.runInThisContext(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), { filename: f });
 run('ink.js'); if (process.env.MKS) globalThis.Ink._mks(+process.env.MKS); if (process.env.CW) Object.assign(globalThis.Ink._CW, JSON.parse(process.env.CW)); if (process.env.RP) Object.assign(globalThis.Ink._RP, JSON.parse(process.env.RP));
 for (const f of ['base', 'kanji1']) run('data/' + f + '.js');
+if (process.env.HAND) globalThis.Ink.setHand(JSON.parse(readFileSync(process.env.HAND, 'utf8')));   // 遊んだ人の手書きのお手本も入れてためす: HAND=お手本の.json
 const Ink = globalThis.Ink;
 const R = JSON.parse(readFileSync(new URL('real-kana.json', import.meta.url), 'utf8'));
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, U = (a, b) => a + (b - a) * rnd();
