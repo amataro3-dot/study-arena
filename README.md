@@ -21,6 +21,7 @@
 | `config.js` | Firebase(共通プロジェクト `labyrinth-game-bc5aa`。データは `sa-rooms`) |
 | `data/base.js` | ひらがな・カタカナ・数字・英字のお手本の線 |
 | `data/kanji1.js`〜`kanji6.js` | 学年別漢字配当表(2020年度〜、1026字)のお手本の線と書き順。テストを始めるときに読む |
+| `data/ai.js` | かな・カタカナ・英語を読む小さなAI(v=20〜。約230KB)。作り方は muddys-notes の `study-arena/ai-test/` |
 | `tools/build-strokes.mjs` | `data/` を KanjiVG から作る道具 |
 | `tools/set-version.mjs` | キャッシュよけの番号(`?v=`)をそろえる道具 |
 | `tests/ink-test.mjs` | 読み取り・判定のテスト(`node tests/ink-test.mjs`) |
@@ -30,6 +31,7 @@
 
 `data/` の線は [KanjiVG](https://kanjivg.tagaini.net/)(Ulrich Apel さん)から作ったもので、**CC BY-SA 3.0**(`data/LICENSE-KANJIVG.txt`)。
 遊び方ページなどにも「書き順データ: KanjiVG(CC BY-SA 3.0)」と書く。
+`data/ai.js` のAIは、KanjiVG の線をゆがめた字・手書き風フォント(SIL OFL 1.1 と Apache 2.0 のもの)・遊んだ人の手書きで育てた。フォントそのものは入っていない。
 
 ## Firebase のルールに足すもの(公開前に必須)
 
@@ -59,7 +61,7 @@
 - `sr`: 公式戦のとちゅう(rounds、hist/<回>: その回のポイント)
 - 採点はそれぞれのスマホが自分の答えで行う(全部 自動)
 - `sa-hand`: 遊んだ人の手書きのお手本(v=14〜)。`{t, d}`(d は `{字: [Ink.enc の形, …]}` の JSON 文字列)。muddys-notes の GitHub Actions(`tools/build_sa_hand.py`)が1時間ごとに作りなおして上げる。ゲームは始めるときに読んで(`Ink.setHand`)、端末にも覚えておく(localStorage の `sa-hand`)。ルールは読むだけ: `"sa-hand": { ".read": true, ".write": false }`
-- テストでためすとき: `HAND=お手本.json node tests/ink-test.mjs`(real-test・seg-test も同じ)
+- テストでためすとき: `HAND=お手本.json node tests/ink-test.mjs`(real-test・seg-test も同じ)。前の読み方(AIなし)でためすときは `OLD=1`
 
 ## 版を上げるとき
 
