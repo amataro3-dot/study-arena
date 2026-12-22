@@ -453,7 +453,7 @@
 
   /* ---------- 横長の書くわく(スラスラ書き) ----------
      o.w, o.h: 見た目の大きさ(px)。線は 高さ 0〜109 のマス、横は左からの長さ(同じ単位)。右に書きすすむと、見えるところが左へずれる
-     o.onChange(strokes): 線がふえた・へったとき / o.ink: 線の色
+     o.onChange(strokes): 線がふえた・へったとき / o.ink: 線の色 / o.still: 見えるところをずらさない(計算メモ)
      返す: {strokes(), set(s), remove(番号の配列), clear(), view(x), marks(下線[{x0,x1,bad}]), gap(x0,x1 か null), stop()} */
   function wpad(el, o = {}) {
     const S = 109, W = o.w || 340, H = o.h || 150, dpr = Math.min(3, G.devicePixelRatio || 1), cv = document.createElement('canvas');
@@ -497,13 +497,13 @@
       draw(); o.onChange && o.onChange(strokes.slice());
       /* 右のはしの近くまで書いたら、手を止めたときに、見えるところを左へずらす(書いた字が左へ寄る)。
          字のとちゅうでずれないように、少し待ってから */
-      clearTimeout(st);
+      clearTimeout(st); if (o.still) return;
       st = setTimeout(() => { const r = Math.max(...strokes.flat().map(q => q[0])); if (r > ox + VW * .72) slide(Math.max(0, r - VW * .45)); }, 600);
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
     /* 書いた字がぜんぶ見えるところ(右はしが見えるように) */
-    const fit = () => { const r = strokes.length ? Math.max(...strokes.flat().map(q => q[0])) : 0; ox = Math.max(0, Math.min(ox, r - VW * .3), r - VW * .78); if (!strokes.length) ox = 0; };
+    const fit = () => { if (o.still) return; const r = strokes.length ? Math.max(...strokes.flat().map(q => q[0])) : 0; ox = Math.max(0, Math.min(ox, r - VW * .3), r - VW * .78); if (!strokes.length) ox = 0; };
     draw();
     return {
       strokes: () => strokes.slice(),
@@ -535,6 +535,12 @@
   }
   const enc1 = v => { v = Math.max(0, Math.min(109, Math.round(v))); return DIG[Math.floor(v / 64)] + DIG[v % 64]; };
   const enc = strokes => strokes.map(p => simp(p, .8).map(([x, y]) => enc1(x) + enc1(y)).join('')).join(',');
+  /* 計算メモ用: 横長のまま(109 より大きい数も)短い文字にする。長すぎるときは、あらく間引く。もどすのは同じ dec */
+  const encM = strokes => {
+    const e = v => { v = Math.max(0, Math.min(4095, Math.round(v * 2))); return DIG[Math.floor(v / 64)] + DIG[v % 64]; };
+    let out = ''; for (const eps of [.5, 1, 2, 4]) { out = strokes.map(p => simp(p, eps).map(([x, y]) => e(x) + e(y)).join('')).join(','); if (out.length <= 6000) break; }
+    return out.length > 12000 ? out.slice(0, out.lastIndexOf(',', 12000)) : out;
+  };
   const dec = s => !s ? [] : s.split(',').filter(Boolean).map(t => { const p = []; for (let i = 0; i + 3 < t.length; i += 4) { const v = j => DIG.indexOf(t[i + j]) * 64 + DIG.indexOf(t[i + j + 1]); p.push([v(0), v(2)]); } return p; });
   /* 線を SVG の path に(0〜109 のマス) */
   const svgPath = strokes => strokes.map(p => 'M' + p.map(([x, y]) => (+x).toFixed(1) + ',' + (+y).toFixed(1)).join('L') + (p.length === 1 ? 'l.1,0' : '')).join('');
@@ -549,5 +555,5 @@
     if (strokes.length === 1 && sz > 5 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < sz * .6 && plen(p) > sz * 2.2) return 2;
     return 1;
   }
-  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, warm: c => { if (has(c)) tcloud(c); }, read, kanji, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
+  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, warm: c => { if (has(c)) tcloud(c); }, read, kanji, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, encM, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
 })(typeof window !== 'undefined' ? window : globalThis);

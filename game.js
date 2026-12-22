@@ -9,7 +9,7 @@
      sr: 公式戦のとちゅう {rounds, hist/<回>: {g, s, pts/<uid>: ポイント, nm/<uid>: 名前}}
      test: {n: 何回目か, g, s, seed, qs: [問題], at: 始まった時刻(サーバーの時刻)}
      prog/<uid>: 答えた問題の数(テスト中、ほかの人に見せる)
-     ans/<uid>: {sc: 点数, t: 提出までの時間(ms), mk: [1問ずつの点], v: [答えの字], ink: [書いた線]}
+     ans/<uid>: {sc: 点数, t: 提出までの時間(ms), mk: [1問ずつの点], v: [答えの字], ink: [書いた線。算数は計算メモの線(Ink.encM)]}
    判定は、それぞれのスマホが自分の答えで行う(自分で丸つけはしない。全部 自動) */
 
 /* ===== 小さな道具 ===== */
@@ -64,6 +64,9 @@ function kokuMix(g, n, kanjiOnly, pick) {
 }
 /* 書き取り(1字・熟語)。大きいマスに漢字を書く問題 */
 const isKj = q => q.k === 'kanji' || q.k === 'juku';
+/* ボタンで答える問題(v=16): 数字(kazu・bunsu・amari)は 0〜9 のボタン、選ぶ問題(kigou)は ア〜エ のボタン。手書きの読み取りは使わない */
+const isNum = q => q.k === 'kazu' || q.k === 'bunsu' || q.k === 'amari', isTap = q => isNum(q) || q.k === 'kigou';
+const hasMemo = q => isNum(q) && q.s === 'san';   /* 計算メモのわくを出すのは算数だけ */
 const senHTML = sen => esc(sen).replace(/\[([^\]]+)\]/g, '<u>$1</u>');
 
 /* ===== 答えの判定 ===== */
@@ -255,7 +258,7 @@ function qHTML(q, i) {
   const pts = T('({n}点)', { n: 10 });
   const tag = tst.s === 'all' ? `<span class="sb">${subjName(q.s)}</span>` : '';
   let body = q.sen ? `<p>${esc(q.t)}</p><p class="sen">${senHTML(q.sen)}</p>` : `<p class="${q.s === 'san' ? 'math' : ''}">${q.t}</p>`;
-  if (q.ch) body += `<div class="chs">${q.ch.map(c => `<div>${esc(c)}</div>`).join('')}</div>`;
+  if (q.ch && q.k !== 'kigou') body += `<div class="chs">${q.ch.map(c => `<div>${esc(c)}</div>`).join('')}</div>`;
   return `<div class="q ${q.sen ? 'qk' : ''}"><div class="no"><b>${i + 1}</b>${T('問目')}<small>${pts}</small>${tag}</div>${body}</div>`;
 }
 /* 問題番号のマス */
@@ -274,23 +277,38 @@ function pplHTML() {
 }
 function updatePpl() { const el = app.querySelector('.ppl'); if (el && tst) el.outerHTML = pplHTML(); }
 
-/* 1字ずつ書く答えの、答えのらん */
+/* 答えのらん(手書き・数字のボタンの両方)。数字のボタンのときは、右に「答える」を置く */
 function fieldHTML(q, a) {
+  const end = isTap(q) ? `<button class="btn main ok1" id="ok"><span>${T('答える')}</span></button>` : '<button class="bs" id="bs">⌫</button>';
   const cur = '<i class="cur"></i>';
   /* 1字ずつ押せる(スラスラ書きで、その字を書き直す)。読めなかった字は赤い「?」 */
   const chs = txt => [...txt].map((c, i) => `<b data-c="${i}" class="${c === '?' ? 'bad' : ''}">${esc(c)}</b>`).join('');
   const box = (txt, on, k) => `<div class="box ${on ? 'on' : ''}" data-f="${k}">${PP.rectSvg(on ? PP.RED : PP.INK, on ? 2.2 : 1.6, '#fff', '', 'af' + k)}<span>${chs(txt)}</span>${on ? cur : ''}</div>`;
-  if (q.k === 'bunsu') { const v = a.v || ['', '']; return `<div class="ans two"><label>${T('答え')}</label><div class="frac">${box(v[0], tst.fi === 0, 0)}<hr>${box(v[1], tst.fi === 1, 1)}</div><button class="bs" id="bs">⌫</button></div>`; }
-  if (q.k === 'amari') { const v = a.v || ['', '']; return `<div class="ans two"><label>${T('答え')}</label><div class="amr">${box(v[0], tst.fi === 0, 0)}<span>${T('あまり')}</span>${box(v[1], tst.fi === 1, 1)}</div><button class="bs" id="bs">⌫</button></div>`; }
-  return `<div class="ans"><label>${T('答え')}</label>${box(a.v || '', true, 0)}<button class="bs" id="bs">⌫</button></div>`;
+  if (q.k === 'bunsu') { const v = a.v || ['', '']; return `<div class="ans two"><label>${T('答え')}</label><div class="frac">${box(v[0], tst.fi === 0, 0)}<hr>${box(v[1], tst.fi === 1, 1)}</div>${end}</div>`; }
+  if (q.k === 'amari') { const v = a.v || ['', '']; return `<div class="ans two"><label>${T('答え')}</label><div class="amr">${box(v[0], tst.fi === 0, 0)}<span>${T('あまり')}</span>${box(v[1], tst.fi === 1, 1)}</div>${end}</div>`; }
+  return `<div class="ans"><label>${T('答え')}</label>${box(a.v || '', true, 0)}${end}</div>`;
+}
+/* 0〜9 のボタン。小数点は小3から、数字1つの答えのときだけ */
+function keysHTML(q) {
+  const dot = q.k === 'kazu' && tst.g >= 3, b = (k, t, c = '') => `<button class="btn ${c}" data-k="${k}"><span>${t || k}</span></button>`;
+  return `<div class="keys ${dot ? '' : 'nd'}">${[1, 2, 3, 4, 5].map(n => b(n)).join('')}${dot ? b('.', '<i class="dt"></i>', 'fn') : b('bs', '⌫', 'fn')}${[6, 7, 8, 9, 0].map(n => b(n)).join('')}${dot ? b('bs', '⌫', 'fn') : ''}</div>`;
+}
+/* 選ぶ問題のボタン(選んだものを赤い丸でかこむ) */
+function choiceHTML(q, a) {
+  return `<div class="choi">${(q.ch && q.ch.length ? q.ch : ['ア', 'イ', 'ウ', 'エ']).map(c => {
+    const k = c.trim()[0], t = c.trim().slice(1).trim(), on = a.v === k;
+    return `<button class="btn ${on ? 'on' : ''}" data-c="${k}"><b>${k}${on ? PP.ring(PP.RED, 'ch' + k, 2.4) : ''}</b><span>${esc(t)}</span></button>`;
+  }).join('')}</div>`;
 }
 function hintOf(q) {
+  if (q.k === 'kigou') return T('答えのボタンを押して、「答える」を押します。');
+  if (isTwo(q)) return T('らんを押すと、そのらんに数字を入れられます。') + (hasMemo(q) ? '<br>' + T('計算メモは点数に入りません。「みんなの答え」で見られます。') : '');
+  if (isNum(q)) return hasMemo(q) ? T('計算メモは点数に入りません。「みんなの答え」で見られます。') : '';
   if (q.k === 'kanji') return T('形が合えば8点、書き順も合えば+2点。');
   if (q.k === 'juku') return T('1字ずつマスに書きます。1字5点(形が合えば4点、書き順も合えば+1点)。');
   const h = [isSmooth() ? T('横に続けて書けます。字を押すと、その字を書き直せます。') : T('1字書いて手を止めると、次の字に進みます。')];
   if (q.yomi) h.push(T('ひらがなで書きましょう。'));
   if (q.s === 'ri' || q.s === 'sha') { if (q.a.some(a => /[\u4e00-\u9fff]/.test(a))) h.push(T('ひらがなでも漢字でも正解です。')); else if (q.k === 'kana') h.push(T('ひらがなで書きましょう。')); }
-  if (q.k === 'kigou') h.push(T('記号(ア・イ・ウ・エ)を書きましょう。'));
   if (q.k === 'eigo') h.push(T('大文字でも小文字でも正解です。'));
   if (q.k === 'kana') h.push(T('小さい字(っ・ゃ など)は、書いてから「小」を押します。'));
   return h.join('<br>');
@@ -303,7 +321,11 @@ function drawTest() {
   const sub = tst.solo ? T('ひとりで練習') : roundLabel();
   const nums = numsHTML(tst.i, i => i === tst.i ? { line: PP.RED, w: 2.2, fill: tst.a[i].done ? '#ffe0dc' : '#fff' } : tst.a[i].done ? { line: PP.INK, w: 1.3, fill: '#ffe0dc' } : { line: '#9aa6bd', w: 1.3, fill: '#fff' });
   const smallBtn = q.k === 'kana' ? `<button class="btn" id="sm"><span>${T('小')}</span></button>` : '';
-  const area = juku
+  const area = q.k === 'kigou'
+    ? `${choiceHTML(q, a)}<button class="btn main go" id="ok"><span>${T('答える')}</span></button>`
+    : isNum(q)
+    ? `${fieldHTML(q, a)}${keysHTML(q)}${hasMemo(q) ? `<div class="mt"><span>${T('計算メモ')}</span><button class="btn xs" id="un"><span>${T('1本もどす')}</span></button><button class="btn xs" id="cl"><span>${T('全部消す')}</span></button></div><div class="pad wide memop ${isTwo(q) || !tst.solo ? 'lo' : ''}" id="pad"></div>` : ''}`
+    : juku
     ? `<div class="kpad jk"><div class="pad mid" id="pad0"></div><div class="pad mid" id="pad1"></div></div><div class="krow"><button class="btn" id="un"><span>${T('1画もどす')}</span></button><button class="btn" id="cl"><span>${T('全部消す')}</span></button></div><button class="btn main go" id="ok"><span>${T('答える')}</span></button>`
     : kanji
     ? `<div class="kpad"><div class="pad big" id="pad"></div></div><div class="krow"><button class="btn" id="un"><span>${T('1画もどす')}</span></button><button class="btn" id="cl"><span>${T('全部消す')}</span></button></div><button class="btn main go" id="ok"><span>${T('答える')}</span></button>`
@@ -320,6 +342,8 @@ ${qHTML(q, tst.i)}${area}
   app.querySelectorAll('.nums button').forEach(b => b.onclick = () => { commitPad(); tst.i = +b.dataset.q; tst.fi = 0; saveTest(); drawTest(); });
   $('qt').onclick = quitTest;
   $('sb').onclick = () => { commitPad(); if (answered() < tst.qs.length && !confirm(T('まだ答えていない問題があります。提出しますか？'))) return; submit(false); };
+  tst.pad = null;
+  if (isTap(q)) return drawTap(q, a);
   if (juku) return drawJuku(q, a);
   const padEl = $('pad'), S = kanji ? 236 : 212;
   app.querySelectorAll('.mode [data-m]').forEach(b => b.onclick = () => { commitPad(); LS.set('sa-mode', b.dataset.m); saveTest(); drawTest(); });
@@ -341,6 +365,42 @@ ${qHTML(q, tst.i)}${area}
     $('ok').onclick = () => { commitPad(); if (!hasValue(q, tst.a[tst.i])) return toast(T('答えを書いてね')); tst.a[tst.i].done = true; afterAnswer(); };
     bindField();
   }
+}
+/* ボタンで答える問題 */
+function drawTap(q, a) {
+  const done = () => { a.done = true; afterAnswer(); };
+  if (q.k === 'kigou') {
+    app.querySelectorAll('.choi button').forEach(b => b.onclick = () => { a.v = b.dataset.c; a.done = false; saveTest(); app.querySelector('.choi').outerHTML = choiceHTML(q, a); drawTap(q, a); });
+    $('ok').onclick = () => hasValue(q, a) ? done() : toast(T('答えを選んでね'));
+    return;
+  }
+  const two = isTwo(q), bind = () => {
+    app.querySelectorAll('.ans .box').forEach(b => b.onclick = () => { tst.fi = +b.dataset.f; field(); });
+    $('ok').onclick = () => {
+      if (!hasValue(q, a)) { if (two && getV(q, a, 0)) { tst.fi = 1; field(); } else if (two) { tst.fi = 0; field(); } return toast(T('答えを入れてね')); }
+      if (!two) a.v = a.v.replace(/\.$/, '');
+      done();
+    };
+  };
+  const field = () => { app.querySelector('.ans').outerHTML = fieldHTML(q, a); bind(); };
+  bind();
+  app.querySelectorAll('.keys button').forEach(b => b.onclick = () => {
+    const k = b.dataset.k; let v = getV(q, a, tst.fi);
+    if (k === 'bs') v = v.slice(0, -1);
+    else if (k === '.') { if (v.includes('.') || v.length > 7) return; v = (v || '0') + '.'; }
+    else { if (v.length >= (two ? 4 : 9)) return; v = (v === '0' ? '' : v) + k; }
+    if (two) { a.v = Array.isArray(a.v) ? a.v.slice() : ['', '']; a.v[tst.fi] = v; } else a.v = v;
+    a.done = false; saveTest(); field();
+  });
+  const el = $('pad'); if (!el) return;
+  /* 計算メモ: 書くだけ。読み取らない */
+  const W = Math.max(240, Math.round(el.clientWidth || 324)), H = Math.round(el.clientHeight || 190);
+  PP.sd('wpf');
+  el.innerHTML = `<svg class="pf" viewBox="0 0 ${W} ${H}"><path d="M1,1H${W - 1}V${H - 1}H1Z" fill="#fffef8"/><g stroke-dasharray="6 5">${PP.line(-2, 1, W + 2, 1, '#9aa6bd', 1.6, 1) + PP.line(W - 1, -2, W - 1, H + 2, '#9aa6bd', 1.6, 1) + PP.line(W + 2, H - 1, -2, H - 1, '#9aa6bd', 1.6, 1) + PP.line(1, H + 2, 1, -2, '#9aa6bd', 1.6, 1)}</g></svg>`;
+  tst.pad = Ink.wpad(el, { w: W, h: H, width: 2.3, still: true, onChange: s => { a.memo = s; saveTest(); } });
+  if (a.memo && a.memo.length) tst.pad.set(a.memo);
+  $('un').onclick = () => { const n = tst.pad.strokes().length; if (n) tst.pad.remove([n - 1]); };
+  $('cl').onclick = () => tst.pad.clear();
 }
 /* 熟語の書き取り: 大きいマス2つ。書いたマス(押したマス)が、いま書いているマス(赤いわく) */
 function drawJuku(q, a) {
@@ -462,7 +522,7 @@ function drawField() {
 function toast(t) { const el = $('toast'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 1600); }
 /* わくに書いてある字を、読み取って足す */
 function commitPad() {
-  if (!tst || !tst.pad || isKj(tst.qs[tst.i])) return;
+  if (!tst || !tst.pad || isKj(tst.qs[tst.i]) || isTap(tst.qs[tst.i])) return;
   if (tst.flush) return tst.flush();
   const s = tst.pad.strokes(); if (s.length) addChar(s);
 }
@@ -528,6 +588,11 @@ function grade() {
       const rs = cs.map((c, k) => st[k] && st[k].length ? Ink.kanji(st[k], c) : { rate: 0, order: false });
       mk.push(rs.reduce((t, r) => t + Math.round(5 * r.rate), 0)); ko.push(rs.filter(r => r.shape && !r.order).length); v.push('');
       ink.push(cs.map((c, k) => Ink.enc(st[k] || [])).join('|'));
+    } else if (isTap(q)) {
+      /* ink には計算メモの線を入れる(算数で、書いたときだけ) */
+      const val = Array.isArray(a.v) ? a.v : String(a.v || '').replace(/\.$/, '');
+      mk.push(correct(q, val) ? 10 : 0); ko.push(0); v.push(Array.isArray(val) ? val.join('|') : val);
+      ink.push(hasMemo(q) && a.memo && a.memo.length ? Ink.encM(a.memo) : '');
     } else {
       const val = a.done || hasValue(q, a) ? a.v : '';
       mk.push(correct(q, val) ? 10 : 0); ko.push(0);
@@ -589,7 +654,7 @@ function inkLog() {
   const r1 = p => p.map(([x, y]) => [Math.round(x), Math.round(y)]), out = [];
   const kj = (st, c) => { const r = Ink.kanji(st, c), f = x => x == null ? null : Math.round(x * 1000) / 1000; return { shape: r.shape, order: r.order, mean: f(r.mean), max: f(r.max), n: st.length, need: Ink.strokeCount(c) }; };
   tst.qs.forEach((q, i) => {
-    const a = tst.a[i]; if (!a) return;
+    const a = tst.a[i]; if (!a || isTap(q)) return;   /* ボタンで答える問題(計算メモも)は送らない */
     if (isKj(q)) {
       const cs = [...q.a[0]], sts = q.k === 'kanji' ? [a.kst || []] : (a.kst2 || []);
       if (!sts.some(st => st && st.length) && !a.del) return;
@@ -685,13 +750,24 @@ function inkSVG(enc, cls) {
   const W = 109, g = chars.map((c, i) => `<path transform="translate(${i * W},0)" d="${Ink.svgPath(Ink.dec(c))}"/>`).join('');
   return `<svg class="${cls || 'hwc'}" viewBox="-6 -6 ${chars.length * W + 12} ${W + 12}" preserveAspectRatio="xMidYMid meet"><g fill="none" stroke="#2b2f3a" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">${g}</g></svg>`;
 }
+/* 計算メモ(書いたところだけを、わくいっぱいに) */
+function memoSVG(enc) {
+  const S = Ink.dec(enc); if (!S.length) return '';
+  const xs = S.flat().map(p => p[0]), ys = S.flat().map(p => p[1]), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  /* 少ししか書いていないときに、大きくなりすぎないように */
+  const W = Math.max(w + 16, 200), H = Math.max(h + 16, 110);
+  return `<svg class="mm" viewBox="${x + w / 2 - W / 2} ${y + h / 2 - H / 2} ${W} ${H}" preserveAspectRatio="xMidYMid meet"><path d="${Ink.svgPath(S)}" fill="none" stroke="#2b2f3a" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:1.7px"/></svg>`;
+}
 function handHTML(q, a, i) {
   const ink = a.ink && a.ink[i], v = a.v && a.v[i];
   const kj = x => `<svg class="kj" viewBox="0 0 109 109"><g stroke-dasharray="4 5">${PP.line(54.5, 3, 54.5, 106, '#d4dae4', 1, .2)}${PP.line(3, 54.5, 106, 54.5, '#d4dae4', 1, .2)}</g><path d="${Ink.svgPath(Ink.dec(x))}" fill="none" stroke="#2b2f3a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   if (q.k === 'kanji') return kj(ink);
   if (q.k === 'juku') return `<span class="kjs">${String(ink || '').split('|').map(kj).join('')}</span>`;
-  if (q.k === 'bunsu') { const [x, y] = String(ink || '').split('|'); return `<span class="hfr">${inkSVG(x, 'hws')}<hr>${inkSVG(y, 'hws')}</span>`; }
-  if (q.k === 'amari') { const [x, y] = String(ink || '').split('|'); return `<span class="ham">${inkSVG(x, 'hws')}<small>${T('あまり')}</small>${inkSVG(y, 'hws')}</span>`; }
+  if (isTap(q)) {
+    const [x, y] = String(v || '').split('|'), n = t => t ? esc(t) : '？';
+    const t = !v || v === '|' ? `<span class="blank">${T('(白紙)')}</span>` : q.k === 'bunsu' ? `<span class="fr"><i>${n(x)}</i><i>${n(y)}</i></span>` : q.k === 'amari' ? `${n(x)}<small>${T('あまり')}</small>${n(y)}` : esc(v);
+    return `<span class="tv">${t}</span>`;
+  }
   return inkSVG(ink) + (v ? `<span class="rd">${esc(v)}</span>` : '');
 }
 /* お手本の漢字(押すと書き順のアニメ) */
@@ -715,11 +791,13 @@ function drawReview(anim) {
     ? `<div class="cor">${T('正解')}<b>${esc(q.a[0])}</b><span class="mdw">${[...q.a[0]].map((c, k, cs) => `<button class="bx" ${k ? '' : 'id="pl"'}>${modelSVG(c, anim, cs.slice(0, k).reduce((t, x) => t + Ink.model(x).length * .55, 0))}</button>`).join('')}<button class="pl" id="pl2">${T('▶ 書き順')}</button></span></div>
 <div class="cor c2"><span class="ok">${T('正解 {a}/{b}人', { a: `<i>${okN}</i>`, b: users.length })}${users.length > 1 ? T('(書き順も合っていたのは{n}人)', { n: ordN }) : ''}</span></div>`
     : `<div class="cor">${T('正解')}<b>${answerText(q)}</b><span class="ok">${T('正解 {a}/{b}人', { a: `<i>${okN}</i>`, b: users.length })}</span></div>`;
+  /* 算数: だれかが計算メモを書いていれば、数字の下にメモも出す */
+  const memos = isNum(q) && users.some(u => (ansAll[u].ink || [])[i]);
   const cards = users.map((u, k) => {
     const a = ansAll[u], pt = (a.mk || [])[i] || 0, rot = [-1, .8, .5, -.7, 1, -.4, .6, -.9][k % 8];
     const nm = u === me.id ? T('自分') : esc(a.nm || pname(u));
     return `<div class="cd" style="transform:rotate(${rot}deg)"><div class="who">${PP.seal(colorOf(u), a.nm || pname(u))}<span class="${u === me.id ? 'me' : ''}" style="color:${colorOf(u)}">${nm}</span><span class="pt">${pt}</span></div>
-<div class="hw">${handHTML(q, a, i)}${pt > 0 ? PP.maru('o' + u + i) : PP.batsu('x' + u + i)}${q.k === 'kanji' && (a.ko || [])[i] ? `<span class="ng">${T('書き順 −2')}</span>` : ''}${q.k === 'juku' && (a.ko || [])[i] ? `<span class="ng">${T('書き順 −{n}', { n: (a.ko || [])[i] })}</span>` : ''}</div></div>`;
+<div class="hw">${handHTML(q, a, i)}${pt > 0 ? PP.maru('o' + u + i) : PP.batsu('x' + u + i)}${q.k === 'kanji' && (a.ko || [])[i] ? `<span class="ng">${T('書き順 −2')}</span>` : ''}${q.k === 'juku' && (a.ko || [])[i] ? `<span class="ng">${T('書き順 −{n}', { n: (a.ko || [])[i] })}</span>` : ''}</div>${memos ? `<div class="mb2">${(a.ink || [])[i] ? memoSVG(a.ink[i]) : `<small>${T('メモなし')}</small>`}</div>` : ''}</div>`;
   }).join('');
   app.innerHTML = `<div class="review"><div class="hd"><div class="ttl">${T('みんなの答え')}<small>${testTitle(g, s)}</small></div><button class="bk" id="bk">${T('結果にもどる')}</button></div>
 ${nums}<div class="q2"><b>${i + 1}</b>${tst && tst.s === 'all' || s === 'all' ? `<span class="sb">${subjName(q.s)}</span>` : ''}${qt}</div>${cor}

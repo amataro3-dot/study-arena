@@ -178,6 +178,25 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) rotate(-1deg);background:#ffe680;box-shadow:0 2px 6px #0003;padding:8px 14px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;white-space:nowrap}
 .toast.on{opacity:1}
 
+/* 数字のボタン・計算メモ・選ぶ問題(v=16) */
+.ans .ok1{flex:none;min-width:84px;height:46px;font-size:16px;padding:4px 10px}
+.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:12px 2px 0}
+.keys .btn{min-height:46px;padding:0;font-size:24px;touch-action:manipulation}
+.keys .fn{font-size:19px;background:#eef1f6}
+.keys.nd .fn{grid-row:1/3;grid-column:6}
+.keys .dt{display:block;width:6px;height:6px;border-radius:50%;background:var(--ink);margin-top:14px}
+.mt{display:flex;align-items:center;gap:8px;margin:14px 2px 0;font-size:13px;color:var(--sub)}
+.mt>span{margin-right:auto}
+.mt .btn{min-height:30px;padding:3px 10px;color:var(--ink)}
+.pad.memop{height:210px;margin-top:8px}
+.pad.memop.lo{height:168px}
+.choi{display:flex;flex-direction:column;gap:11px;margin:12px 2px 0}
+.choi .btn{justify-content:flex-start;gap:14px;min-height:52px;padding:7px 14px;font-size:16.5px;text-align:left;line-height:1.35}
+.choi .btn b{position:relative;font-weight:400;font-size:21px;flex:none;width:24px;text-align:center}
+.choi .btn .ring{left:-8px;top:-6px;width:40px;height:40px}
+.choi .btn.on{background:#fff4f2}
+.choi+.go{margin-top:24px}
+
 /* ===== 提出したあと・見学 ===== */
 .waitp .lst{margin:24px 0 0;padding:4px 12px 2px;transform:rotate(-.5deg);background-image:linear-gradient(#0000 31px,#f0b9b4 31px,#f0b9b4 32px,#0000 32px);background-size:100% 32px;background-position:0 3px}
 .lst .r{display:flex;align-items:center;gap:6px;height:32px;font-size:14px}
@@ -222,6 +241,7 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .review .bk{font-size:12.5px;padding:5px 10px;background:#fff;border:1.6px solid var(--ink);border-radius:10px 7px 11px 8px;box-shadow:2px 2px 0 var(--ink);flex:none}
 .q2{margin:10px 2px 0;font-size:14.5px;line-height:1.6}
 .q2>b{font:700 24px/1 "Caveat",cursive;color:var(--me);margin-right:8px}
+.q2 .sb{margin:0 8px 0 0}
 .q2 .sen{font-size:19px;letter-spacing:2px}
 .cor{display:flex;align-items:center;gap:8px;margin:4px 2px 0;font-size:13px;color:var(--me);flex-wrap:wrap}
 .cor b{font-size:19px;font-weight:400}
@@ -252,6 +272,12 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .hfr hr{width:60px;border:0;border-top:1.5px solid #2b2f3a;margin:1px 0}
 .ham{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--sub)}
 .ham .hws{height:34px}
+/* ボタンで入れた答えと、計算メモ */
+.tv{position:relative;z-index:1;display:flex;align-items:center;gap:5px;font-size:28px}
+.tv small{font-size:12px;color:var(--sub)}.tv .fr{font-size:24px}.tv .blank{font-size:13px}
+.mb2{height:104px;border-top:1.5px dashed #b7c0d0;margin:2px -2px 0;padding:4px 0 2px;display:flex;align-items:center;justify-content:center}
+.mb2 small{color:#b8bfcc;font-size:12px}
+.mm{width:100%;height:100%}
 .blank{color:#b8bfcc;font-size:13px}
 .cards.k .hw{height:104px}
 .cards.k .kj{width:100px;height:100px}
