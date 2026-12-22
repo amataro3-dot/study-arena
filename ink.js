@@ -90,7 +90,7 @@
     for (const c in o) if (Array.isArray(o[c])) XT[c] = o[c].map(dec).filter(t => t.length && t.every(p => p.length)); };
   G.SA_HAND = o => { for (const c in o) { XT[c] = (XT[c] || []).concat(o[c].map(t => t.map(p => { const q = []; for (let i = 0; i < p.length; i += 2) q.push([p[i], p[i + 1]]); return q; }))); delete xcache[c]; } };
   const HN = 2;                 /* 本物の手書きのお手本を、1字につき いくつ しっかり くらべるか */
-  const xclouds = c => xcache[c] || (xcache[c] = (XT[c] || []).map(t => ({ n: t.length, cl: cloud(t), s: t })));
+  const xclouds = c => xcache[c] || (xcache[c] = (XT[c] || []).map(t => ({ n: t.length, cl: cloud(t), s: t, f: t.map(p => p.flat()) })));
   /* 濁点・半濁点のある字 */
   const DAKU = 'がぎぐげござじずぜぞだぢづでどばびぶべぼガギグゲゴザジズゼゾダヂヅデドバビブベボヴ', HANDAKU = 'ぱぴぷぺぽパピプペポ';
   /* 右上の小さな線を見る: 2本の短い線 → 1(゛) / 小さな丸 → 2(゜) / なし → 0 */
@@ -110,7 +110,7 @@
   const MISS = .155;            /* これより遠いと「?」 */
   const PRE = 24;               /* しっかり くらべる字の数 */
   /* CNT: 線の数のちがい1本ごとの遠さ / RR: 線を1本ずつくらべた ずれを、どれだけ足すか / RRB: そのめやす(これより合っていれば近くする) */
-  const RP = { CNT: .07, RR: .4, RRB: .12, RRN: 12, SAME: 10 };
+  const RP = { CNT: .07, RR: .4, RRB: .15, RRN: 12, SAME: 10 };
   /* 濁点・半濁点をつける: か+゛→が、は+゜→ぱ */
   const DK = 'かきくけこさしすせそたちつてとはひふへほカキクケコサシスセソタチツテトハヒフヘホウ', HK = 'はひふへほハヒフヘホ';
   const compose = (c, m) => m === 1 ? (c === 'ウ' ? 'ヴ' : DK.includes(c) ? String.fromCharCode(c.charCodeAt(0) + 1) : '') : m === 2 ? (HK.includes(c) ? String.fromCharCode(c.charCodeAt(0) + 2) : '') : c;
@@ -160,20 +160,28 @@
       cs = [...new Set(q.slice(0, PRE).map(a => a[0]).concat(q.filter(a => DB[a[0]].length === n).slice(0, RP.SAME).map(a => a[0])))];
     }
     cs = cs.concat(cands.filter(c => has(c) && /[\u4e00-\u9fff]/.test(c)));
+    const xd = {};
     for (const c of cs) {
-      const tn = DB[c].length;
+      const tn = DB[c].length, xs = xd[c] = [];
       /* 線の数がちがうほど、少し遠くする(つなげて書いても読めるくらいに軽く) */
-      let d = match(A, tcloud(c)) * (1 + RP.CNT * Math.min(4, Math.abs(n - tn)));
-      for (const [x] of hbest(c).slice(0, HN)) d = Math.min(d, match(A, x.cl) * (1 + RP.CNT * Math.min(4, Math.abs(n - x.n))));
+      const d1 = match(A, tcloud(c)) * (1 + RP.CNT * Math.min(4, Math.abs(n - tn))); let d = d1;
+      for (const [x] of hbest(c).slice(0, HN)) { const hd = match(A, x.cl) * (1 + RP.CNT * Math.min(4, Math.abs(n - x.n))); xs.push([x, hd]); d = Math.min(d, hd); }
       /* 右上の「゛」「゜」らしい小さな線があれば、濁点・半濁点のある字を近くする(ないときは遠くする) */
       const cm = DAKU.includes(c) ? 1 : HANDAKU.includes(c) ? 2 : 0;
-      if (mk === cm) d *= .82; else if (mk || cm) d *= 1.2;
-      out.push([c, d]);
+      const w = mk === cm ? .82 : mk || cm ? 1.2 : 1;
+      out.push([c, d * w, w, d1]);   /* 字・近さ・濁点の重み・きれいなお手本との近さ */
     }
     out.sort((a, b) => a[1] - b[1]);
     /* 近い6字は、線の数が同じなら、線を1本ずつくらべた ずれ(漢字の判定と同じやり方)も足して並べなおす
        (点の集まりだけでは見分けにくい「は・ほ・け」「D・p」などに効く) */
-    for (const t of out.slice(0, RP.RRN)) if (!/[\u4e00-\u9fff]/.test(t[0]) && DB[t[0]].length === n && n > 1) t[1] += RP.RR * (kanji(strokes, t[0], { mean: 9, max: 9 }).mean - RP.RRB);
+    for (const t of out.slice(0, RP.RRN)) {
+      const [c, , w, d0] = t; if (/[\u4e00-\u9fff]/.test(c)) continue;
+      const rr = T0 => RP.RR * (kanji1(strokes, T0, { mean: 9, max: 9 }).mean - RP.RRB);
+      /* 本物の手書きのお手本とも、線を1本ずつくらべる(v=15)。きれいなお手本は、1本で書く字では くらべない(数字・ひらがなが悪くなった) */
+      let v = d0 * w + (n > 1 && DB[c].length === n ? rr(DB[c]) : 0);
+      for (const [x, hd] of xd[c] || []) v = Math.min(v, hd * w + (x.n === n ? rr(x.f) : 0));
+      t[1] = v;
+    }
     out.sort((a, b) => a[1] - b[1]);
     /* 漢字の候補は、線を1本ずつくらべて形が合うときだけ選ぶ(でたらめな線が答えの漢字にならないように)。
        形が合う漢字があれば、それを選ぶ。なければ漢字以外(かな)の中から選ぶ */
@@ -380,7 +388,7 @@
      返す: 左から順に [{ch, d, idx(線の番号), x0, x1}]
      やり方: ①横に重なる線をまとめて「かたまり」にする ②となりどうしのかたまりを 1〜4 個合わせて1字にする分け方を
      全部ためし(動的計画法)、読んだ字の近さの合計がいちばん小さい分け方を選ぶ(「い」「け」「に」や「゛」もこれで1字になる) */
-  const SEG = { ASP: .6, ASPT: .45, MUL: .7, LAM: 0, WIDE: 1.55, GAP: 1, TINY: .2, MAXK: 4 };
+  const SEG = { ASP: .4, ASPT: .45, MUL: .7, LAM: 0, WIDE: 1.55, GAP: 1, TINY: .2, MAXK: 4, OFF: .06 };
   const acache = {};
   const aspect = c => acache[c] || (acache[c] = (() => { const b = bbox(DB[c].map(toPts).flat()); return Math.max(b.w, 13) / Math.max(b.h, 13); })());
   function segment(strokes, readFn, o = {}) {
@@ -430,7 +438,8 @@
         /* 形の縦横の割合がお手本とちがうほど遠くする(「66」を横長の「9」と読まないように) */
         if (r.ch !== '?' && has(r.ch)) { const ga = Math.max(x1 - x0, em * .12) / Math.max(y1 - y0, em * .12), ta = aspect(r.ch); r.d += SEG.ASP * Math.max(0, Math.abs(Math.log(ga / ta)) - SEG.ASPT); }
       }
-      const c = best[e - k] + r.d * (1 + SEG.MUL * (k - 1)) + SEG.LAM;
+      /* OFF: 近さは 0 より小さくもなるので、1字ごとに少し足す(足さないと、1本の線を1字と読んで分けすぎる。v=15) */
+      const c = best[e - k] + (r.d + (r.ch === "." && r.d === 0 ? 0 : SEG.OFF)) * (1 + SEG.MUL * (k - 1)) + SEG.LAM;
       if (c < best[e]) { best[e] = c; from[e] = e - k; res[e] = { ch: r.ch, d: r.d, idx, x0, x1 }; }
     }
     const out = []; for (let e = m; e > 0; e = from[e]) out.unshift(res[e]);
