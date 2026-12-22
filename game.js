@@ -239,6 +239,7 @@ async function beginTest(t) {
   app.innerHTML = `<div class="loading">${logo(false)}<p>${T('テストを準備しています…')}</p></div>`;
   const gs = [...new Set([1, 2, 3, 4, 5, 6])];
   try { await Ink.loadGrades(gs); } catch (e) { console.warn(e); }
+  await Promise.race([loadAI(), new Promise(ok => setTimeout(ok, 4000))]);   /* AIが4秒で読めなければ、前の読み方(お手本とくらべる)で始める */
   if (!tst || tst.key !== key) return;
   tst.timer = setInterval(tick, 250);
   drawTest();
@@ -980,8 +981,16 @@ function loadHand() {
   db.ref('sa-hand').once('value').then(s => { const v = s.val(); if (v && typeof v.d === 'string' && v.d !== old && useHand(v.d)) LS.set('sa-hand', v.d); }).catch(() => { });
 }
 
+/* ===== かな・カタカナ・英語を読む小さなAI(v=20。data/ai.js) =====
+   読めたら、前の読み方で読んだ結果(segCache)は捨てる。読めなくても、前の読み方で遊べる */
+let aiP = null;
+function loadAI() {
+  return aiP || (aiP = Ink.load('ai').then(() => { for (const k in segCache) delete segCache[k]; }).catch(e => { console.warn('ai', e); aiP = null; }));
+}
+
 /* ===== はじめに: Firebase につなぐ(だめでも、ひとりで練習はできる) ===== */
 function boot() {
+  loadAI();
   if (typeof firebase === 'undefined' || typeof firebaseConfig === 'undefined') { loadHand(); return home(T('オンライン対戦に今つなげません(ひとりで練習はできます)')); }
   try {
     firebase.initializeApp(firebaseConfig);

@@ -132,7 +132,7 @@
   }
   /* かなの濁点・半濁点は、ふつうに読むのに加えて「右上の小さな線を外して もとの字(か・は など)を読み、゛゜をつける」も ためし、
      近いほうにする(お手本どうしでくらべるより、濁点の字を見分けやすい) */
-  function read(strokes, cands, opt = {}) {
+  function readT(strokes, cands, opt = {}) {
     strokes = strokes.filter(p => p.length);
     if (!strokes.length) return { ch: '', d: 1, list: [] };
     const b = bbox(strokes.flat());
@@ -192,6 +192,84 @@
     const rest = out.filter(([c]) => !isK(c)), best = rest[0];
     if (!best || best[1] > (opt.miss || MISS)) return { ch: '?', d: best ? best[1] : 1, list: out.slice(0, 5) };
     return { ch: best[0], d: best[1], list: out.slice(0, 5) };
+  }
+  /* ---------- 小さなAIの読み取り(v=20。かな・カタカナ・英語だけ) ----------
+     書いた線を 36×36 の絵にして、育てたAI(data/ai.js。1字ごとの「それらしさ」を出す)で読む。
+     AIが選んだ上の AIP.TOP 字だけを お手本ともくらべて、両方を足した近さで決める。
+     AIは「字ではない(字の半分・2字がくっついたもの・らくがき)」も答えるので、スラスラの字の分け方と「?」にも使う。
+     data/ai.js がまだ読めていないとき・数字のときは、お手本とくらべるだけ(readT)。漢字の書き取りの〇✕(kanji)には使わない */
+  let AI = null;
+  /* TOP: お手本ともくらべる字の数 / LW: AIのそれらしさの重み / LMAX: それらしさの上限 / DW: お手本との近さの重み / MISS: これより遠いと「?」 */
+  const AIP = { TOP: 4, LW: .03, LMAX: 8, DW: .6, MISS: .16 };
+  /* {cl: 字のならび(最後が「字ではない」), net: [{t: 'c'|'d', sh, st, p, s(字の幅), b, w}]}。b・s は数、w は -127〜127 を base64 にしたもの */
+  G.SA_AI = o => {
+    const net = o.net.map(l => {
+      const bin = atob(l.w), n = l.sh[l.sh.length - 1], w = new Float32Array(bin.length);
+      for (let i = 0; i < bin.length; i++) { const v = bin.charCodeAt(i); w[i] = (v > 127 ? v - 256 : v) * l.s[i % n]; }
+      return { t: l.t, sh: l.sh, st: l.st, p: l.p, b: Float32Array.from(l.b), w };
+    });
+    const ix = {}; [...o.cl].forEach((c, i) => ix[c] = i);
+    AI = { net, ix, none: [...o.cl].length };
+  };
+  /* 線 → 36×36 の絵(0〜1)。いちばん長い辺を 30 にそろえて、まん中に太さ2で書く */
+  function aiPic(strokes) {
+    const M = 36, b = bbox(strokes.flat()), s = 30 / Math.max(b.w, b.h, 1), cx = b.x + b.w / 2, cy = b.y + b.h / 2, o = 53 / 3, im = new Float32Array(M * M);
+    for (const p of strokes) for (let i = 0; i < Math.max(1, p.length - 1); i++) {
+      const q = p[Math.min(i + 1, p.length - 1)], ax = (p[i][0] - cx) * s + o, ay = (p[i][1] - cy) * s + o, bx = (q[0] - cx) * s + o, by = (q[1] - cy) * s + o, dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+      for (let y = Math.max(0, Math.floor(Math.min(ay, by) - 2)); y <= Math.min(M - 1, Math.ceil(Math.max(ay, by) + 2)); y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx) - 2)); x <= Math.min(M - 1, Math.ceil(Math.max(ax, bx) + 2)); x++) {
+        const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0, v = Math.min(1, 1.55 - Math.hypot(x - ax - t * dx, y - ay - t * dy));
+        if (v > im[y * M + x]) im[y * M + x] = v;
+      }
+    }
+    return im;
+  }
+  function aiRun(x) {
+    let h = 36, c = 1;
+    AI.net.forEach((l, li) => {
+      const last = li === AI.net.length - 1, W = l.w, B = l.b;
+      if (l.t === 'd') {
+        const n = l.sh[0], o = l.sh[1], y = Float32Array.from(B);
+        for (let i = 0; i < n; i++) { const v = x[i]; if (v) for (let q = 0, k = i * o; q < o; q++) y[q] += v * W[k + q]; }
+        if (!last) for (let q = 0; q < o; q++) if (y[q] < 0) y[q] = 0;
+        x = y; return;
+      }
+      const k = l.sh[0], o = l.sh[3], s = l.st, H = Math.ceil(h / s), pt = Math.max(0, (H - 1) * s + k - h) >> 1; let y = new Float32Array(H * H * o);
+      for (let i = 0; i < H; i++) for (let j = 0; j < H; j++) {
+        const z = (i * H + j) * o; for (let q = 0; q < o; q++) y[z + q] = B[q];
+        for (let a = 0; a < k; a++) { const r = i * s + a - pt; if (r < 0 || r >= h) continue;
+          for (let d = 0; d < k; d++) { const t = j * s + d - pt; if (t < 0 || t >= h) continue;
+            for (let e = 0; e < c; e++) { const v = x[(r * h + t) * c + e]; if (!v) continue; const wb = ((a * k + d) * c + e) * o; for (let q = 0; q < o; q++) y[z + q] += v * W[wb + q]; } } }
+        for (let q = 0; q < o; q++) if (y[z + q] < 0) y[z + q] = 0;
+      }
+      x = y; h = H; c = o;
+      if (l.p) { const P = h >> 1; y = new Float32Array(P * P * c); for (let i = 0; i < P; i++) for (let j = 0; j < P; j++) for (let q = 0; q < c; q++) { const u = (2 * i * h + 2 * j) * c + q, v = u + h * c; y[(i * P + j) * c + q] = Math.max(x[u], x[u + c], x[v], x[v + c]); } x = y; h = P; }
+    });
+    return x;
+  }
+  /* 候補の字の それらしさ(log。0 がいちばん) → {字(英語は小文字): 数, none: 字ではない} */
+  function aiLog(strokes, cs) {
+    const z = aiRun(aiPic(strokes)), ks = [...new Set(cs.map(c => c.toLowerCase()))].filter(c => AI.ix[c] !== undefined), v = ks.map(c => z[AI.ix[c]]).concat(z[AI.none]);
+    const m = Math.max(...v), S = m + Math.log(v.reduce((a, b) => a + Math.exp(b - m), 0)), o = {}; ks.forEach((c, i) => o[c] = v[i] - S);
+    return { lp: o, ks, none: v[v.length - 1] - S };
+  }
+  function read(strokes, cands, opt = {}) {
+    strokes = strokes.filter(p => p.length);
+    const isK = c => /[\u4e00-\u9fff]/.test(c), cs = cands.filter(c => !isK(c));
+    if (!AI || !strokes.length || opt.old || cs.length < 20 || cs.some(c => c >= '0' && c <= '9')) return readT(strokes, cands, opt);
+    /* 答えに漢字があるときは、先に漢字を見る(形が合うときだけ。前と同じ) */
+    if (cs.length < cands.length) {
+      const k = cands.filter(c => isK(c) && has(c) && DB[c].length === strokes.length).map(c => [c, kanji(strokes, c, { mean: .1, max: .2 })]).filter(([, r]) => r.shape).sort((x, y) => x[1].mean - y[1].mean)[0];
+      if (k) return { ch: k[0], d: k[1].mean, list: [] };
+    }
+    const { lp, ks } = aiLog(strokes, cs), top = ks.sort((a, b) => lp[b] - lp[a]).slice(0, AIP.TOP), out = [];
+    for (const c of top) {
+      const same = cs.filter(x => x.toLowerCase() === c); let d = 1, ch = same[0];
+      for (const x of same) { const r = readT(strokes, [x], { miss: 9 }); if (r.ch && r.ch !== '?' && r.d < d) { d = r.d; ch = x; } }
+      out.push([ch, AIP.DW * d + AIP.LW * Math.min(AIP.LMAX, -lp[c])]);
+    }
+    out.sort((a, b) => a[1] - b[1]);
+    const b = out[0];
+    return b[1] > (opt.miss || AIP.MISS) ? { ch: '?', d: b[1], list: out } : { ch: b[0], d: b[1], list: out, up: /[A-Z]/.test(b[0]) };   /* up: 英語の大文字の形 */
   }
   /* 字の近さ(お手本どうし)。似た字を探すのに使う */
   const near = (a, b) => match(tcloud(a), tcloud(b));
@@ -392,7 +470,7 @@
      返す: 左から順に [{ch, d, idx(線の番号), x0, x1}]
      やり方: ①横に重なる線をまとめて「かたまり」にする ②となりどうしのかたまりを 1〜4 個合わせて1字にする分け方を
      全部ためし(動的計画法)、読んだ字の近さの合計がいちばん小さい分け方を選ぶ(「い」「け」「に」や「゛」もこれで1字になる) */
-  const SEG = { ASP: .4, ASPT: .45, MUL: .7, LAM: 0, WIDE: 1.55, GAP: 1, TINY: .2, MAXK: 4, OFF: .06 };
+  const SEG = { ASP: .4, ASPT: .45, MUL: .7, LAM: 0, WIDE: 1.55, GAP: 1, TINY: .2, MAXK: 4, OFF: .06, EN: .05 };
   const acache = {};
   const aspect = c => acache[c] || (acache[c] = (() => { const b = bbox(DB[c].map(toPts).flat()); return Math.max(b.w, 13) / Math.max(b.h, 13); })());
   function segment(strokes, readFn, o = {}) {
@@ -437,11 +515,13 @@
         /* o.need: 読む前に「まだ読んでいない字」を集めるだけ(読むのは呼んだほうが少しずつ行う) */
         if (!cache[key] && o.need) { o.need.push({ key, idx }); r = { ch: '?', d: 1 }; }
         else r = cache[key] || (cache[key] = readFn(idx.map(i => strokes[i])));
-        r = { ch: r.ch, d: r.ch === '?' ? Math.max(.3, r.d) : r.d };
+        r = { ch: r.ch, d: r.ch === '?' ? Math.max(.3, r.d) : r.d, up: r.up };
         if (sz < em * SEG.TINY) r.d += .12;                    /* 小さすぎる字は、となりと合わせやすく */
         /* 形の縦横の割合がお手本とちがうほど遠くする(「66」を横長の「9」と読まないように) */
         if (r.ch !== '?' && has(r.ch)) { const ga = Math.max(x1 - x0, em * .12) / Math.max(y1 - y0, em * .12), ta = aspect(r.ch); r.d += SEG.ASP * Math.max(0, Math.abs(Math.log(ga / ta)) - SEG.ASPT); }
       }
+      /* EN: 英語で、はなれた線を合わせて大文字に見えるときは、合わせにくくする(「bl」を「H」と読まないように。v=20) */
+      if (k > 1 && r.up) r.d += SEG.EN * (k - 1);
       /* OFF: 近さは 0 より小さくもなるので、1字ごとに少し足す(足さないと、1本の線を1字と読んで分けすぎる。v=15) */
       const c = best[e - k] + (r.d + (r.ch === "." && r.d === 0 ? 0 : SEG.OFF)) * (1 + SEG.MUL * (k - 1)) + SEG.LAM;
       if (c < best[e]) { best[e] = c; from[e] = e - k; res[e] = { ch: r.ch, d: r.d, idx, x0, x1 }; }
@@ -559,5 +639,5 @@
     if (strokes.length === 1 && sz > 5 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < sz * .6 && plen(p) > sz * 2.2) return 2;
     return 1;
   }
-  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, warm: c => { if (has(c)) tcloud(c); }, read, kanji, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, encM, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
+  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, _AIP: AIP, _aiPic: aiPic, _aiRun: aiRun, _aiLog: aiLog, aiReady: () => !!AI, aiOff: () => (AI = null), warm: c => { if (has(c)) tcloud(c); }, read, kanji, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, encM, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
 })(typeof window !== 'undefined' ? window : globalThis);

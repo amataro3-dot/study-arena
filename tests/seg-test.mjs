@@ -6,6 +6,7 @@ const run = f => vm.runInThisContext(readFileSync(new URL('../' + f, import.meta
 run('ink.js'); if (process.env.CW) Object.assign(globalThis.Ink._CW, JSON.parse(process.env.CW)); if (process.env.RP) Object.assign(globalThis.Ink._RP, JSON.parse(process.env.RP));
 for (const f of ['base', 'kanji1', 'kanji2', 'kanji3', 'kanji4', 'kanji5', 'kanji6']) run('data/' + f + '.js');
 if (process.env.HAND) globalThis.Ink.setHand(JSON.parse(readFileSync(process.env.HAND, 'utf8')));   // 遊んだ人の手書きのお手本も入れてためす: HAND=お手本の.json
+if (!process.env.OLD) run('data/ai.js');   // 小さなAIなし(前の読み方)でためす: OLD=1
 const Ink = globalThis.Ink, DB = Ink._DB;
 
 let seed = 12345;
