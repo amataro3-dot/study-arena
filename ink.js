@@ -140,7 +140,8 @@
     let best = read1(strokes, cands, opt);
     if (!cands.some(c => DAKU.includes(c) || HANDAKU.includes(c))) return best;
     for (const t of markTries(strokes)) {
-      const cs = cands.filter(c => !DAKU.includes(c) && !HANDAKU.includes(c) && cands.includes(compose(c, t.m)));
+      /* 2本だけの字は「し+つなげた゛」とは見ない(「い」が「じ」になるため。v=19) */
+      const cs = cands.filter(c => !DAKU.includes(c) && !HANDAKU.includes(c) && cands.includes(compose(c, t.m)) && !(c === 'し' && strokes.length === 2 && cands.includes('い')));
       if (!cs.length || !t.base.length) continue;
       const r = read1(t.base, cs, opt);
       if (r.ch && r.ch !== '?' && (best.ch === '?' || r.d * t.w < best.d)) best = Object.assign(r, { ch: compose(r.ch, t.m), d: r.d * t.w });
@@ -248,7 +249,8 @@
   /* v=12: 0.085/0.17 → 0.10/0.20(本物の手書きで、合っているのに✕になったため。2026-12-19) */
   /* v=17: 0.10 → 0.105(「内」「女」が、合っているのに ぎりぎり✕になったため。2026-12-22) */
   /* v=18: 0.105 → 0.11(「恩」「式」が ぎりぎり✕)。DOT: お手本で この長さより短い線(点など。1マスは 109)は、長さをくらべない(「結」「空」の点が長めで✕になったため。2026-12-22) */
-  const K = { MEAN: .11, MAX: .20, DOT: 40, LEN: 1.5, MEAN1: .085, MAX1: .17, GAP: .12 };
+  /* v=19: TOL: 長さのくらべは、長いはずの線が 短いはずの線の 9割より短いときだけ✕(「気」「集」「細」が、同じくらいの長さで✕になったため。2026-12-23) */
+  const K = { MEAN: .11, MAX: .20, DOT: 40, TOL: .9, LEN: 1.5, MEAN1: .085, MAX1: .17, GAP: .12 };
   /* 書いた線(点の配列の配列)と字 → {shape, order, rate(0 / .8 / 1), detail}
      線の数が1本ちがうときも見る(v=12): 1本少ない → 書いた線のどれかを2本に分けてみる(2本をつなげて書いた)。
      1本多い → となりの2本を1本にしてみる(1本を2回に分けて書いた)。いちばん合う分け方で形を見る。
@@ -318,7 +320,7 @@
     const par = (x, y) => { let d = Math.abs(TA[x] - TA[y]) % Math.PI; d = Math.min(d, Math.PI - d); return d < Math.PI / 6; };
     for (let i = 0; i < a.length && lenOK; i++) for (let j = 0; j < a.length; j++) {
       const ti = TL[a[i]], tj = TL[a[j]];
-      if (ti > K.DOT && ti > tj * K.LEN && DL[i] <= DL[j] && par(a[i], a[j])) { lenOK = false; break; }
+      if (ti > K.DOT && ti > tj * K.LEN && DL[i] <= DL[j] * K.TOL && par(a[i], a[j])) { lenOK = false; break; }
     }
     const shape = mean <= (o.mean || K.MEAN) && max <= (o.max || K.MAX) && lenOK;
     const order = shape && a.every((j, i) => j === i);
