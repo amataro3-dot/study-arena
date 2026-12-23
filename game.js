@@ -36,10 +36,29 @@ const subjectsOf = g => SAQ.subjects(g).concat(g >= 3 ? ['all'] : []);
 /* 1回のテストの問題の数 */
 const NQ = { koku: 10, san: 12, ri: 10, sha: 10, ei: 10 };
 
-/* ===== テストを作る(同じ種なら同じテスト) ===== */
-function buildTest(g, s, seed) {
+/* ===== 最近出た問題(v=21。2026-12-23) =====
+   この端末で出た問題の番号を、種類ごと(「3-ri」など)に、新しいものが後ろになるように覚えておく(ひとりで練習も、ルームも)。
+   テストを作るとき、その種類の問題の数の SEEN_R(6割)までの最近の問題は出さない。それより前に出た問題は、また出る。
+   ルームでは、テストを始める管理者の端末が覚えているものを使う */
+const SEEN_R = .6, seenKey = id => id.replace(/-\d+$/, '');
+function seenAll() { try { const o = JSON.parse(LS.get('sa-seen') || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+function markSeen(qs) {
+  const o = seenAll();
+  qs.forEach(q => { if (!q.id || q.s === 'san') return; const k = seenKey(q.id), l = (Array.isArray(o[k]) ? o[k] : []).filter(x => x !== q.id); l.push(q.id); o[k] = l.slice(-150); });
+  LS.set('sa-seen', JSON.stringify(o));
+}
+
+/* ===== テストを作る(同じ種・同じ seen なら同じテスト) ===== */
+function buildTest(g, s, seed, seen = {}) {
   const R = SAMath.rng(seed);
-  const pick = (list, n) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+  /* くじ引きで n 問。最近出た問題は後回し(足りないときだけ、前に出た順に使う) */
+  const pick = (list, n) => {
+    const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    const old = a.length ? seen[seenKey(a[0].id)] : null, m = Math.floor(a.length * SEEN_R);
+    if (!Array.isArray(old) || !old.length || !m) return a.slice(0, n);
+    const at = new Map(old.slice(-m).map((id, i) => [id, i + 1])), ord = q => at.get(q.id) || 0;
+    return a.sort((x, y) => ord(x) - ord(y)).slice(0, n);
+  };
   const one = (sub, n, kanjiOnly) => {
     let qs;
     if (sub === 'san') qs = SAMath.make(g, n, seed + 7);
@@ -223,7 +242,7 @@ function saveName() { const el = $('nm'); const v = el && el.value.trim(); if (v
 /* ===== ひとりで練習 ===== */
 function startSolo(g, s) {
   solo = { g, s }; room = null;
-  beginTest({ g, s, seed: Math.floor(Math.random() * 1e9), qs: buildTest(g, s, Math.floor(Math.random() * 1e9)), at: Date.now(), n: 0, solo: true });
+  beginTest({ g, s, seed: Math.floor(Math.random() * 1e9), qs: buildTest(g, s, Math.floor(Math.random() * 1e9), seenAll()), at: Date.now(), n: 0, solo: true });
 }
 
 /* ===== テスト ===== */
@@ -241,6 +260,7 @@ async function beginTest(t) {
   try { await Ink.loadGrades(gs); } catch (e) { console.warn(e); }
   await Promise.race([loadAI(), new Promise(ok => setTimeout(ok, 4000))]);   /* AIが4秒で読めなければ、前の読み方(お手本とくらべる)で始める */
   if (!tst || tst.key !== key) return;
+  markSeen(tst.qs);
   tst.timer = setInterval(tick, 250);
   drawTest();
 }
@@ -870,7 +890,7 @@ ${host ? `<button id="st" class="btn main wide"><span>${mode === 'official' ? T(
     ref.child('set').update(up);
   });
   $('st').onclick = () => {
-    const seed = Math.floor(Math.random() * 1e9), qs = buildTest(g, s, seed);
+    const seed = Math.floor(Math.random() * 1e9), qs = buildTest(g, s, seed, seenAll());
     const pl = {}; ps.forEach(([u]) => pl[u] = 1);
     const up = { state: 'test', ans: null, prog: null, test: { n: mode === 'official' ? next : ((room.test && room.test.n) || 0) + 1, g, s, seed, qs, pl, at: firebase.database.ServerValue.TIMESTAMP } };
     if (mode === 'official' && !sr) up.sr = { rounds, hist: {} };
