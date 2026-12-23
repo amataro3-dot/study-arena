@@ -391,7 +391,7 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .mini.q1 .c,.mini.q1 .c>i{width:50px;height:50px}.mini.q1 .c>i{top:0}
 .dt{font:700 24px/1 "Caveat",cursive;color:var(--ink);margin:0 -3px}
 .keys .dt{margin:14px 0 0}
-.cor2{text-align:center;color:var(--me);font-size:17px;height:62px;display:flex;align-items:center;justify-content:center;gap:12px}.cor2 b{font-weight:400;font-size:44px;letter-spacing:4px;line-height:1}.cor2 .fr{font-size:29px}
+.cor2{text-align:center;color:var(--me);font-size:17px;height:62px;display:flex;align-items:center;justify-content:center;gap:12px}.cor2 b{font-weight:400;font-size:44px;letter-spacing:4px;line-height:1}.cor2 .fr{font-size:29px}.cor2 small{display:block;font-size:15px;letter-spacing:0;line-height:1;margin-top:5px}
 .cards2{display:grid;grid-template-columns:1fr 1fr;gap:14px 13px;margin-top:12px}
 .cd2{position:relative;background:#fffef8;box-shadow:0 1px 4px #0003;padding:6px 8px 6px;height:178px;min-width:0}
 .cd2 .w{display:flex;align-items:center;gap:2px;font-size:12px;height:24px;white-space:nowrap;overflow:hidden}.cd2 .w .st{width:20px;height:20px}.cd2 .w b{font:700 25px/1 "Caveat",cursive;margin-right:4px}

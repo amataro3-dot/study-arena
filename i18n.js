@@ -224,6 +224,7 @@ const I18N = {
   'みんなの答えを待っています': ['Waiting for everyone', '모두의 답을 기다리고 있어요'],
   '答えの発表！': ['The answers!', '답 발표!'],
   '{n}さんの答え！': ['{n}\'s answer!', '{n}님의 답!'],
+  '{a} も〇': ['{a} is also correct', '{a}도 정답'],
   '1人だけ正解！ボーナス': ['Only one right! Bonus', '혼자만 정답! 보너스'],
   '結果まで {n}': ['Results in {n}', '결과까지 {n}'],
   '次の問題まで {n}': ['Next question in {n}', '다음 문제까지 {n}'],

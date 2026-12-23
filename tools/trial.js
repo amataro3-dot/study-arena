@@ -1,4 +1,4 @@
-/* テストプレイ用のページだけで読む「お試し」(サイトの index.html には入れない。v=23)
+/* テストプレイ用のページだけで読む「お試し」(サイトの index.html には入れない。v=24)
    Firebase がなくても、相手のかわりにコンピューターが答えて、ダブルス・4人でチャレンジを見られる。
    使い方: index.html の game.js の前に <script src="trial.js"></script> を足す。最初の画面にボタンが出る。
    部屋のデータは、このページの中だけにある(にせの Firebase) */
@@ -27,12 +27,12 @@ window.SATrial = (() => {
   function bots() {
     const t = data.tm, c = t && t.cur; if (data.state !== 'team' || !c || c.ph !== 'q') return;
     const key = t.n + ':' + c.i; if (busy === key) return; busy = key;
-    const q = t.qs[c.i];
+    const q = t.qs[c.i], all = ansAll(q), pick = [0, 1, 2, 3].map(() => all[Math.floor(Math.random() * all.length)]);   /* 正解が2つあるときは、組ごとにどちらかを書く */
     slotsOf(t, c.i).filter(s => s.u !== me.id).forEach(s => tm.push(setTimeout(() => {
       if (!data.tm || data.tm.n !== t.n || data.tm.cur.i !== c.i || data.tm.cur.ph !== 'q') return;
-      const right = [...q.a][s.p]; let ch = right;
+      const right = [...pick[t.kind === 'quad' ? 0 : s.g]][s.p]; let ch = right;
       if (Math.random() < .28) { const o = t.qs.filter(x => x.k === q.k).flatMap(x => [...x.a]).filter(x => x !== right); if (o.length) ch = o[Math.floor(Math.random() * o.length)]; }
-      const ok = ch === right ? 1 : 0;
+      const ok = okBits(q, s.p, x => x === ch);
       put(`tm/ans/q${c.i}/${s.u}`, isDig(q) ? { v: ch, ok } : { v: q.k === 'kanji' ? '' : ch, ink: Ink.enc(hand(ch, s.u)), ok }); fire();
     }, (c.i ? 0 : 2000) + 2500 + Math.random() * 7000)));
   }

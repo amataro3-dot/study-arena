@@ -1,4 +1,4 @@
-/* ===== Study Arena: ダブルスと「4人でチャレンジ」(v=23。2026-12-23 決定) =====
+/* ===== Study Arena: ダブルスと「4人でチャレンジ」(v=24。2026-12-23 決定) =====
    ダブルス: 2人1組。答えは必ず2文字で、1人が1文字ずつ書く。全部のペアが同じ問題を1問ずつ。1問30秒・10問。2文字そろって10点。
              追いつけなくなったらコールド。1組だけでも遊べる(そのときコールドはなし)
    4人でチャレンジ: 4文字の言葉を1人1文字ずつ。1問1分・10問。正解10点、合っていたのが1人だけなら +10点
@@ -7,10 +7,10 @@
      set: {play: 'test'|'dbl'|'quad', lv: 'k'(子供)|'a'(大人), ts: 'koku'|'san'|'ri'|'sha'|'mix'}
      seat/<席>: uid   席は ダブルスが d0〜d7(2つで1組)、4人でチャレンジが q0〜q3
      state: 'team'
-     tm: {n, kind, lv, ts, qs: [{id, s, t, a, k}], un: 組の一覧(ダブルスは [[uid, uid], …]、4人は [uid ×4]),
+     tm: {n, kind, lv, ts, qs: [{id, s, t, a, k, b: [ほかの正解](あるときだけ)}], un: 組の一覧(ダブルスは [[uid, uid], …]、4人は [uid ×4]),
           od: 問題ごとの担当(ダブルスは 組ごとに 1なら1文字目と2文字目を入れかえ、4人は 何文字目をだれが書くか), nm/<uid>: 名前, cl/<uid>: 色,
-          ans/q<問題の番号>/<uid>: {v: 読んだ字・数字, ink: 書いた線, ok: 1|0},
-          cur: {i: 問題の番号, ph: 'q'(答える)|'r'(発表)|'end'(おわり), at: 始まった時刻, sc: [この問題の前までの点], ok: [1文字ずつの〇✕], pt: [この問題の点], h: [問題ごとの点], cold: 1}}
+          ans/q<問題の番号>/<uid>: {v: 読んだ字・数字, ink: 書いた線, ok: 合っている正解の印(1=a, 2=b[0], 4=b[1] …の足し算。0なら✕)},
+          cur: {i: 問題の番号, ph: 'q'(答える)|'r'(発表)|'end'(おわり), at: 始まった時刻, sc: [この問題の前までの点], ok: [1文字ずつの〇✕], pt: [この問題の点], w: 大きく出す正解の番号, h: [問題ごとの点], cold: 1}}
    次へ進めるのは管理者(管理者のスマホが止まっているときは、5秒おくれてほかの人が進める)。cur はトランザクションで書きかえるので、2回進まない */
 const TEAM = {
   NQ: 10, DUR: { dbl: 30000, quad: 60000 }, LEAD: 3000, LATE: 2500,
@@ -91,7 +91,7 @@ ${host ? `<button id="st" class="btn main wide" ${rd.length ? '' : 'disabled'}><
 /* 最近出た問題は後回し(くじ引き → 前に出た順)。同じ答えは1回だけ */
 function teamPick(list, n, used) {
   const seen = seenAll(), old = seen[seenKey(list[0].id)], m = Math.floor(list.length * SEEN_R), at = new Map((Array.isArray(old) && m ? old.slice(-m) : []).map((id, i) => [id, i + 1])), out = [];
-  for (const q of shuffle(list).sort((x, y) => (at.get(x.id) || 0) - (at.get(y.id) || 0))) { if (out.length >= n) break; if (used.has(q.a)) continue; used.add(q.a); out.push(q); }
+  for (const q of shuffle(list).sort((x, y) => (at.get(x.id) || 0) - (at.get(y.id) || 0))) { if (out.length >= n) break; const as = ansAll(q); if (as.some(a => used.has(a))) continue; as.forEach(a => used.add(a)); out.push(q); }
   return out;
 }
 function teamQs(kind, lv, ts) {
@@ -121,17 +121,28 @@ function slotsOf(tm, i) {
 }
 const ansOf = (tm, i) => (tm.ans && tm.ans['q' + i]) || {};
 const isDig = q => q.k === 'd2' || q.k === 'dot' || q.k === 'frac';
-/* 1問の点: {ok: [1文字ずつ], pt: [組・人ごとの点]} */
+/* 正解の一覧(先に書いてあるほうが先) */
+const ansAll = q => [q.a].concat(q.b || []);
+/* p文字目に書いた字が、どの正解の字と合っているかの印(1=1つ目, 2=2つ目, 4=3つ目 …)。same(字) は、その字と合っているか */
+const okBits = (q, p, same) => ansAll(q).reduce((n, a, k) => n | (same([...a][p]) ? 1 << k : 0), 0);
+/* いちばん多くの字が合っている正解の番号(同じ数なら先のほう) */
+function bestAns(q, bits) {
+  let w = 0, m = -1; ansAll(q).forEach((_, k) => { const n = bits.filter(b => b >> k & 1).length; if (n > m) { m = n; w = k; } }); return { w, m };
+}
+/* 1問の点: {ok: [1文字ずつ], pt: [組・人ごとの点], w: 大きく出す正解の番号}
+   正解が2つ以上あるときは、組(4人なら4人)の字をならべて、いちばん合っている1つの正解だけで〇✕をつける(おに+すび は✕) */
 function teamScore(tm, i) {
-  const q = tm.qs[i], A = ansOf(tm, i), S = slotsOf(tm, i), ok = S.map(s => A[s.u] && A[s.u].ok ? 1 : 0), pt = tm.un.map(() => 0);
-  if (tm.kind === 'quad') { const n = ok.filter(Boolean).length; S.forEach((s, k) => { if (ok[k]) pt[s.g] = n === 1 ? 20 : 10; }); return { ok, pt }; }
+  const q = tm.qs[i], A = ansOf(tm, i), S = slotsOf(tm, i), bits = S.map(s => (A[s.u] && +A[s.u].ok) || 0), pt = tm.un.map(() => 0), step = tm.kind === 'quad' ? S.length : 2, ok = [];
+  let w = 0, m = -1;
+  for (let k = 0; k < S.length; k += step) { const b = bits.slice(k, k + step), x = bestAns(q, b); b.forEach(v => ok.push(v >> x.w & 1)); if (x.m > m) { m = x.m; w = x.w; } }
+  if (tm.kind === 'quad') { const n = ok.filter(Boolean).length; S.forEach((s, k) => { if (ok[k]) pt[s.g] = n === 1 ? 20 : 10; }); return { ok, pt, w }; }
   tm.un.forEach((_, g) => {
     const v = [0, 1].map(p => { const a = A[S[g * 2 + p].u]; return a && a.v != null ? String(a.v) : ''; });
     /* 分数は、大きさが同じなら2人とも〇 */
     if (q.k === 'frac' && /^\d$/.test(v[0]) && /^\d$/.test(v[1])) { const f = SAMath.sameFrac(v, [...q.a]); ok[g * 2] = ok[g * 2 + 1] = f ? 1 : 0; }
     if (ok[g * 2] && ok[g * 2 + 1]) pt[g] = 10;
   });
-  return { ok, pt };
+  return { ok, pt, w };
 }
 /* 追いつけない: 2位の組が残りを全部正解しても、1位に届かない(同点になれるなら続ける) */
 function teamCold(tm, sc, i) {
@@ -171,7 +182,10 @@ function stopTeam() { if (tui) { cancelAnimationFrame(tui.raf); clearInterval(tu
 function onTeam() {
   const tm = room.tm, c = tm && tm.cur; if (!c || typeof c.at !== 'number') return;
   const key = tm.n + ':' + c.i + ':' + c.ph + (c.ph === 'end' && isHost() ? 'h' : '');
-  if (!tui || tui.key !== key || page !== 'team') { stopTeam(); page = 'team'; guard('room', leave); tui = { key, tm }; window.scrollTo(0, 0); (c.ph === 'q' ? drawTeamQ : c.ph === 'r' ? drawTeamR : drawTeamEnd)(tm, c); }
+  if (!tui || tui.key !== key || page !== 'team') { stopTeam(); page = 'team'; guard('room', leave); const my = tui = { key, tm }; window.scrollTo(0, 0);
+    /* とちゅうで読み直した人は、ロビーを通らないので、ここでも字のデータを読む(読んであれば、すぐ終わる) */
+    my.ld = teamLoad(tm.lv).then(() => { my.rdy = true; });
+    (c.ph === 'q' ? drawTeamQ : c.ph === 'r' ? drawTeamR : drawTeamEnd)(tm, c); }
   else if (c.ph === 'q') { tui.tm = tm; updateTeamQ(tm, c); }
   teamCheck();
 }
@@ -225,12 +239,12 @@ function drawTeamQ(tm, c) {
   };
   my.iv = setInterval(tick, 200); tick();
   if (!mine) return;
-  const ch = [...q.a][mine.p]; my.val = ''; my.mine = mine;
+  const bits = same => okBits(q, mine.p, same); my.val = ''; my.mine = mine;
   if (ansOf(tm, c.i)[me.id]) return teamSentView();
   const slots = () => { const b = $('tsl'); if (b) b.innerHTML = teamSlotsHTML(my.tm, c); };
   if (dig) {
     app.querySelectorAll('.keys button').forEach(b => b.onclick = () => { my.val = b.dataset.k; slots(); app.querySelectorAll('.keys button').forEach(x => x.classList.toggle('on', x === b)); });
-    my.pad = memoPad($('pad')); my.make = () => ({ v: my.val, ok: my.val === ch ? 1 : 0 });
+    my.pad = memoPad($('pad')); my.make = () => ({ v: my.val, ok: bits(c => c === my.val) });
     $('un').onclick = () => { const k = my.pad.strokes().length; if (k) my.pad.remove([k - 1]); };
     $('cl').onclick = () => my.pad.clear();
   } else {
@@ -241,8 +255,8 @@ function drawTeamQ(tm, c) {
     my.pad = Ink.pad(el, { size: S0, width: 6, wait: cands ? 450 : 0, onIdle: s => { if (tui !== my || my.sent) return; my.val = read(s); slots(); if (!my.val) toast(T('読みとれませんでした。もう一度書いてね')); }, onChange: () => { if (my.val) { my.val = ''; slots(); } } });
     my.make = () => {
       const s = my.pad.strokes(); if (!s.length) return { v: '', ok: 0 };
-      if (cands) { const v = read(s); return { v, ink: Ink.enc(s), ok: v === ch ? 1 : 0 }; }
-      return { v: '', ink: Ink.enc(s), ok: Ink.kanji(s, ch).shape ? 1 : 0 };
+      if (cands) { const v = read(s); return { v, ink: Ink.enc(s), ok: bits(c => c === v) }; }
+      return { v: '', ink: Ink.enc(s), ok: bits(c => Ink.kanji(s, c).shape) };
     };
     $('un').onclick = () => my.pad.undo(); $('cl').onclick = () => my.pad.clear();
   }
@@ -261,6 +275,8 @@ function memoPad(el) {
 function teamSubmit(auto) {
   const my = tui; if (!my || my.sent || !my.make || !room || !room.tm) return;
   const c = room.tm.cur; if (c.ph !== 'q') return;
+  /* 字のデータがまだなら、読めてから〇✕をつけて送る */
+  if (!my.rdy && !isDig(my.tm.qs[c.i])) { my.ld.then(() => { if (tui === my) teamSubmit(auto); }); return; }
   const a = my.make(); if (!auto && !isDig(my.tm.qs[c.i]) && my.tm.qs[c.i].k !== 'kanji' && !a.v) return toast(T('読みとれませんでした。もう一度書いてね'));
   my.last = a; my.val = a.v || '';
   /* 送れなかったら、もう一度押せるようにもどす */
@@ -283,8 +299,9 @@ function teamGlyph(a) {
 }
 
 /* ----- 発表 → 正解と点。サーバーの時刻に合わせて動かすので、みんなの画面が同時に進む ----- */
-function teamAnswer(q) {
-  const [x, y] = [...q.a];
+function teamAnswer(q, w) {
+  const all = ansAll(q), [x, y] = [...q.a];
+  if (all.length > 1) return `${esc(all[w] || q.a)}<small>${T('{a} も〇', { a: all.filter((_, k) => k !== (all[w] ? w : 0)).map(esc).join('・') })}</small>`;
   return q.k === 'dot' ? `${x}.${y}` : q.k === 'frac' ? `<span class="fr"><i>${x}</i><i>${y}</i></span>` : esc(q.a);
 }
 function drawTeamR(tm, c) {
@@ -297,7 +314,7 @@ function drawTeamR(tm, c) {
 <div class="q">${teamQT(q)}</div><div class="stage"><div class="intro"><span>${T('答えの発表！')}</span></div>
 <div class="rv"><div class="who"></div><div class="big"><div class="pp"></div><svg class="bz" viewBox="-162 -162 324 324"><g stroke="${PP.RED}" stroke-width="3" stroke-linecap="round">${z}</g></svg><div class="g"></div></div>
 <div class="mini ${quad ? 'q1' : ''}" style="grid-template-columns:repeat(4,1fr)">${U.map((x, k) => `<div>${PP.rectSvg('#9aa6bd', 1.3, '#fff', '', 'mi' + k)}<div class="h">${quad ? tseal(tm, x.u) + tname(tm, x.u) : `<b>${PAIR[k]}</b>` + [0, 1].map(p => tseal(tm, S[at(k, p)].u)).join('')}</div><div class="cs">${(quad ? [0] : [0, 1]).map(p => `${sep(p)}<div class="c"><span>?</span><i>${teamGlyph(A[S[at(k, p)].u])}</i></div>`).join('')}</div></div>`).join('')}</div></div>
-<div class="rs"><div class="cor2"><span>${T('正解')}</span><b>${teamAnswer(q)}</b></div><div class="cards2">${U.map((x, k) => {
+<div class="rs"><div class="cor2"><span>${T('正解')}</span><b>${teamAnswer(q, c.w || 0)}</b></div><div class="cards2">${U.map((x, k) => {
     const g = x.g, us = quad ? [x.u] : [0, 1].map(p => S[at(k, p)].u), ok = c.pt[g] > 0;
     return `<div class="cd2" style="transform:rotate(${[-.8, .7, .6, -.7][k % 4]}deg)"><div class="w">${quad ? '' : `<b>${PAIR[k]}</b>`}${us.map(u => tseal(tm, u) + tname(tm, u)).join('')}</div><div class="hh ${quad ? 'one' : ''}">${us.map((u, p) => `${sep(p)}<i>${teamGlyph(A[u])}${A[u] && A[u].ink && A[u].v ? `<small>${esc(A[u].v)}</small>` : ''}</i>`).join('')}<span class="mkw">${ok ? PP.maru('to' + k) : PP.batsu('tx' + k)}</span></div><div class="pt"><em>${c.pt[g] ? '+' + c.pt[g] : ''}</em><span><b class="s">${n0[g]}</b> ${T('点')}</span></div>${quad && c.pt[g] === 20 ? `<div class="bn">${T('1人だけ正解！ボーナス')}</div>` : ''}</div>`;
   }).join('')}</div><div class="nx">&nbsp;</div></div></div></div>`;
