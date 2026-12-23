@@ -379,7 +379,9 @@ ${qHTML(q, tst.i)}${area}
     $('cl').onclick = () => { logDel(a, q.a[0], tst.pad.strokes()); tst.pad.clear(); };
     $('ok').onclick = () => { a.kst = tst.pad.strokes(); if (!a.kst.length) return toast(T('マスに漢字を書いてね')); a.done = true; afterAnswer(); };
   } else {
-    tst.pad = Ink.pad(padEl, { size: 212, wait: s => 700 + 60 * Math.min(10, s.length), onIdle: s => addChar(s) });
+    /* 次のマスへ進むまでの時間。答えに漢字がある問題で4画以上書いたら、漢字のとちゅうかもしれないので 0.4秒長く待つ(v=22。「虫」の最後の点など) */
+    const kan = q.a.some(x => /[\u4e00-\u9fff]/.test(x));
+    tst.pad = Ink.pad(padEl, { size: 212, wait: s => 700 + 60 * Math.min(10, s.length) + (kan && s.length >= 4 ? 400 : 0), onIdle: s => addChar(s) });
     $('nx').onclick = () => commitPad();
     $('bs').onclick = () => { delChar(); };
     if ($('sm')) $('sm').onclick = () => { commitPad(); smallChar(); };
