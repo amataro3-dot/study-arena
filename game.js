@@ -679,17 +679,19 @@ function marksHTML(mk) { return `<div class="marks">${mk.map((x, i) => `<span>${
    結果の画面のボタンを押して、確かめてから送る。名前は送らない。sa-ink/{自動の番号} に {t, ver, g, s, d}(d は中身の JSON 文字列)
    中身: 問題ごとに {k(問題の種類), ans(正解), v(読んだ字), m('one' 1字ずつ / 'smooth' スラスラ), ch(1字ずつの線), raw(スラスラ書きの線)}
    漢字の書き取り・熟語も入れる(v=12〜): {k, ans, ks(字ごとの線。Ink.enc の形。Ink.dec でもどす), r(字ごとの判定: shape・order・mean・max・n・need)}
+   ダブルス・4人でチャレンジも送る(v=26〜。team.js の teamInk): g は 'k'(子供)か 'a'(大人)、s は 'dbl' か 'quad'
    消した字・読めなかった字も入れる(v=13〜): del: [{c(読んだ字。漢字は答えの字、読めなかったら ?), s(線。Ink.enc の形)}](30まで) */
+/* 漢字の判定(送るデータに入れる形) */
+function inkJudge(st, c) { const r = Ink.kanji(st, c), f = x => x == null ? null : Math.round(x * 1000) / 1000; return { shape: r.shape, order: r.order, mean: f(r.mean), max: f(r.max), n: st.length, need: Ink.strokeCount(c) }; }
 function inkLog() {
   if (!tst || !tst.a || !tst.a.length) return null;
   const r1 = p => p.map(([x, y]) => [Math.round(x), Math.round(y)]), out = [];
-  const kj = (st, c) => { const r = Ink.kanji(st, c), f = x => x == null ? null : Math.round(x * 1000) / 1000; return { shape: r.shape, order: r.order, mean: f(r.mean), max: f(r.max), n: st.length, need: Ink.strokeCount(c) }; };
   tst.qs.forEach((q, i) => {
     const a = tst.a[i]; if (!a || isTap(q)) return;   /* ボタンで答える問題(計算メモも)は送らない */
     if (isKj(q)) {
       const cs = [...q.a[0]], sts = q.k === 'kanji' ? [a.kst || []] : (a.kst2 || []);
       if (!sts.some(st => st && st.length) && !a.del) return;
-      out.push(Object.assign({ k: q.k, ans: [q.a[0]], ks: cs.map((c, k) => Ink.enc(sts[k] || [])), r: cs.map((c, k) => sts[k] && sts[k].length ? kj(sts[k], c) : null) }, a.del ? { del: a.del } : {}));
+      out.push(Object.assign({ k: q.k, ans: [q.a[0]], ks: cs.map((c, k) => Ink.enc(sts[k] || [])), r: cs.map((c, k) => sts[k] && sts[k].length ? inkJudge(sts[k], c) : null) }, a.del ? { del: a.del } : {}));
       return;
     }
     if (!hasValue(q, a) && !a.del) return;
@@ -698,23 +700,25 @@ function inkLog() {
   });
   return out.length ? out : null;
 }
-function inkSendHTML() {
-  if (!inkLog()) return '';
-  const done = tst.inkSent;
+/* ボタン。done: もう送ったか(ダブルス・4人でチャレンジも同じボタン。team.js の teamInk) */
+function inkSendBtn(done) {
   return `<div class="inks"><button class="btn xs" id="snd" ${done ? 'disabled' : ''}><span>${done ? T('送りました。ありがとう！') : T('📝 手書きを送って協力する')}</span></button><small>${T('手書きの読み取りをよくするために使います')}</small></div>`;
 }
-function bindInkSend() {
+const inkSendHTML = () => inkLog() ? inkSendBtn(tst.inkSent) : '';
+/* o: {g, s, log(), sent(), mark(送ったか)} */
+function bindInkSend(o) {
   const b = $('snd'); if (!b) return;
+  const my = tst; o = o || { g: my.g, s: my.s, log: inkLog, sent: () => my.inkSent, mark: v => { my.inkSent = v; } };
   b.onclick = () => {
-    if (tst.inkSent) return;
+    if (o.sent()) return;
     if (!confirm(T('書いた字の線と答えを、名前なしで送ります。手書きの読み取りをよくするためだけに使います。送りますか？'))) return;
-    const log = inkLog();
+    const log = o.log();
     if (!db || !log) return toast(T('送れませんでした'));
     const d = JSON.stringify(log);
     if (d.length > 100000) return toast(T('送れませんでした'));
     b.disabled = true;
-    db.ref('sa-ink').push({ t: firebase.database.ServerValue.TIMESTAMP, ver: String(Ink.ver || ''), g: tst.g, s: tst.s, d })
-      .then(() => { tst.inkSent = true; b.querySelector('span').textContent = T('送りました。ありがとう！'); toast(T('送りました。ありがとう！')); })
+    db.ref('sa-ink').push({ t: firebase.database.ServerValue.TIMESTAMP, ver: String(Ink.ver || ''), g: o.g, s: o.s, d })
+      .then(() => { o.mark(true); b.querySelector('span').textContent = T('送りました。ありがとう！'); toast(T('送りました。ありがとう！')); })
       .catch(e => { console.warn(e); b.disabled = false; toast(T('送れませんでした')); });
   };
 }

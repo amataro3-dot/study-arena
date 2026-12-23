@@ -1,4 +1,4 @@
-/* ===== Study Arena: ダブルスと「4人でチャレンジ」(v=24。2026-12-23 決定) =====
+/* ===== Study Arena: ダブルスと「4人でチャレンジ」(v=26。2026-12-23 決定) =====
    ダブルス: 2人1組。答えは必ず2文字で、1人が1文字ずつ書く。全部のペアが同じ問題を1問ずつ。1問30秒・10問。2文字そろって10点。
              追いつけなくなったらコールド。1組だけでも遊べる(そのときコールドはなし)
    4人でチャレンジ: 4文字の言葉を1人1文字ずつ。1問1分・10問。正解10点、合っていたのが1人だけなら +10点
@@ -258,7 +258,8 @@ function drawTeamQ(tm, c) {
       if (cands) { const v = read(s); return { v, ink: Ink.enc(s), ok: bits(c => c === v) }; }
       return { v: '', ink: Ink.enc(s), ok: bits(c => Ink.kanji(s, c).shape) };
     };
-    $('un').onclick = () => my.pad.undo(); $('cl').onclick = () => my.pad.clear();
+    $('un').onclick = () => my.pad.undo();
+    $('cl').onclick = () => { const s = my.pad.strokes(); if (s.length) logDel(teamDelOf(my.tm, c.i), cands ? my.val || read(s) || '?' : [...q.a][mine.p], s); my.pad.clear(); };
   }
   $('ok').onclick = () => {
     if (dig ? !my.val : !my.pad.strokes().length) return toast(dig ? T('数字を選んでね') : T('マスに字を書いてね'));
@@ -346,8 +347,28 @@ function drawTeamR(tm, c) {
 }
 
 /* ----- おわり: 順位(同じ点は引き分け) ----- */
+/* ----- 手書きを送る(v=26〜)。自分の書いた字だけ。書いた線は部屋の答え(tm.ans)から取るので、とちゅうで読み直しても送れる。
+   中身は game.js の inkLog と同じ形。かなは kd('hira'|'kata')もつける。数字・計算メモは送らない ----- */
+let tdel = { n: null, q: {} };   /* 「全部消す」で消した字(この端末だけ。読み直すと消える) */
+function teamDelOf(tm, i) { if (tdel.n !== tm.n) tdel = { n: tm.n, q: {} }; return tdel.q[i] = tdel.q[i] || {}; }
+function teamInk(tm) {
+  const out = [];
+  tm.qs.forEach((q, i) => {
+    if (isDig(q) || i > tm.cur.i) return;
+    const m = slotsOf(tm, i).find(s => s.u === me.id); if (!m) return;
+    const a = ansOf(tm, i)[me.id] || {}, del = teamDelOf(tm, i).del; if (!a.ink && !del) return;
+    const cs = ansAll(q).map(w => [...w][m.p]), more = del ? { del } : {};
+    if (q.k === 'kanji') {
+      /* 正解が2つ以上あるときは、合っていた字(なければ1つ目)とくらべる */
+      const c = cs[Math.max(0, cs.findIndex((_, k) => +a.ok >> k & 1))];
+      out.push(Object.assign({ k: 'kanji', ans: [c], ks: [a.ink || ''], r: [a.ink ? inkJudge(Ink.dec(a.ink), c) : null] }, more));
+    } else out.push(Object.assign({ k: 'kana', kd: q.k, ans: [...new Set(cs)], v: a.v || '', m: 'one', ch: a.ink ? [a.ink] : [], raw: [] }, more));
+  });
+  return out.length ? out : null;
+}
+const teamWrote = tm => tm.qs.some((q, i) => !isDig(q) && i <= tm.cur.i && ((ansOf(tm, i)[me.id] || {}).ink || teamDelOf(tm, i).del));
 function drawTeamEnd(tm, c) {
-  const quad = tm.kind === 'quad', h = c.h || [], host = isHost();
+  const quad = tm.kind === 'quad', h = c.h || [], host = isHost(), id = code + ':' + tm.n, sent = () => LS.get('sa-tsent') === id;
   const rows = tm.un.map((x, g) => ({ g, us: [].concat(x), sc: c.sc[g] })).sort((a, b) => b.sc - a.sc);
   rows.forEach((r, i) => { r.rk = i && r.sc === rows[i - 1].sc ? rows[i - 1].rk : i + 1; });
   const win = rows.filter(r => r.rk === 1), solo1 = rows.length === 1, lab = r => quad ? tname(tm, r.us[0]) : r.us.map(u => tname(tm, u)).join('<i>&amp;</i>');
@@ -356,7 +377,10 @@ function drawTeamEnd(tm, c) {
 <div class="win">${PP.hanamaru(48, PP.RED, 2.4)}<div class="stps n${Math.min(win.length, 4)}">${win.flatMap(r => r.us).map(u => tseal(tm, u)).join('')}</div><div class="wn">${win.map(r => (quad ? '' : `<b>${PAIR[r.g]}</b>`) + r.us.map(u => tname(tm, u)).join('・')).join(' / ')}</div><div class="wp"><b>${win[0].sc}</b>${T('点')}</div><div class="tag win2">${word}</div></div>${solo1 ? '' : PP.confetti()}
 <div class="memo rank">${rows.map(r => `<div class="r"><span class="rk">${r.rk === 1 && !solo1 ? PP.ring(PP.RED, 'tk' + r.g, 2) : ''}${solo1 ? '' : r.rk}</span>${quad ? '' : `<b class="L">${PAIR[r.g]}</b>`}<span class="nm">${lab(r)}</span><span class="sc">${r.sc}</span></div><div class="r mk1">${h.map((p, i) => p[r.g] > 0 ? PP.maruS('e' + r.g + i) : PP.batsuS('f' + r.g + i)).join('')}</div>`).join('')}</div>
 <div class="note">${c.cold ? T('{n}問目で、2位が追いつけなくなったので、コールドです。', { n: c.i + 1 }) : solo1 ? '' : T('同じ点なら引き分けです。')}</div>
-<div class="btns">${host ? `<button class="btn main wide" id="go"><span>${T('ロビーにもどる')}</span></button>` : `<div class="wait">${T('管理者が「ロビーにもどる」を押すのを待っています')}</div>`}</div><div class="bot"><button class="btn xs" id="lv"><span>${T('ルームを出る')}</span></button></div></div>`;
+<div class="btns">${host ? `<button class="btn main wide" id="go"><span>${T('ロビーにもどる')}</span></button>` : `<div class="wait">${T('管理者が「ロビーにもどる」を押すのを待っています')}</div>`}</div>${teamWrote(tm) ? inkSendBtn(sent()) : ''}<div class="bot"><button class="btn xs" id="lv"><span>${T('ルームを出る')}</span></button></div><div class="toast" id="toast"></div></div>`;
   $('lv').onclick = leave;
+  /* 漢字の判定に字のデータがいるので、読めてから押せるようにする */
+  const sb = $('snd'); if (sb && !sent()) { sb.disabled = true; tui.ld.then(() => { sb.disabled = sent(); }); }
+  bindInkSend({ g: tm.lv, s: tm.kind, log: () => teamInk(tm), sent, mark: v => LS.set('sa-tsent', v ? id : '') });
   if (host) $('go').onclick = () => ref.update({ state: 'lobby', tm: null });
 }
