@@ -61,6 +61,7 @@
 - `sr`: 公式戦のとちゅう(rounds、hist/<回>: その回のポイント)
 - 採点はそれぞれのスマホが自分の答えで行う(全部 自動)
 - `sa-hand`: 遊んだ人の手書きのお手本(v=14〜)。`{t, d}`(d は `{字: [Ink.enc の形, …]}` の JSON 文字列)。muddys-notes の GitHub Actions(`tools/build_sa_hand.py`)が1時間ごとに作りなおして上げる。ゲームは始めるときに読んで(`Ink.setHand`)、端末にも覚えておく(localStorage の `sa-hand`)。ルールは読むだけ: `"sa-hand": { ".read": true, ".write": false }`
+- カタカナだけの答えの問題のスラスラ書きは、行ぜんぶを「カタカナだけ」「ひらがなだけ」の2通りで読んで、近いほうにする(v=25。`Ink.read` の `two`、`Ink.segment` の `side`)
 - テストでためすとき: `HAND=お手本.json node tests/ink-test.mjs`(real-test・seg-test も同じ)。前の読み方(AIなし)でためすときは `OLD=1`
 
 ## 版を上げるとき

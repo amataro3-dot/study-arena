@@ -137,9 +137,11 @@ function candsOf(q) {
   }
   return (candCache[q.id] = c);
 }
+/* 正解がカタカナだけの問題(理科・社会は、ひらがなで書いても〇なので、ひらがなも候補に入っている) */
+const kataOnly = q => q.k === 'kana' && q.a.every(a => !/[\u3041-\u3096\u4e00-\u9fff]/.test(a));
 /* 書いた1字を読む。英語は小文字で出す */
 function readR(q, strokes, dot) {
-  const r = Ink.read(strokes, candsOf(q), { dot });
+  const r = Ink.read(strokes, candsOf(q), { dot, two: kataOnly(q) });
   if (q.k === 'eigo' && r.ch && r.ch !== '?') r.ch = r.ch.toLowerCase();
   return r;
 }
@@ -182,7 +184,10 @@ function fixedOf(r) {
 /* わくの線を分けて読む → [{ch, idx, x0, x1}] */
 function segOf(q, r) {
   if (!r || !r.s.length) return [];
-  const gs = Ink.segment(r.s, s => readR(q, s, false), { dot: q.k === 'kazu', marks: !isTwo(q) && q.k !== 'kazu' && q.k !== 'eigo', fixed: fixedOf(r), cache: segCache[q.id] || (segCache[q.id] = {}), key: skey });
+  const seg = side => Ink.segment(r.s, s => readR(q, s, false), { side, dot: q.k === 'kazu', marks: !isTwo(q) && q.k !== 'kazu' && q.k !== 'eigo', fixed: fixedOf(r), cache: segCache[q.id] || (segCache[q.id] = {}), key: skey });
+  /* 正解がカタカナだけの問題は、行ぜんぶをカタカナだけ・ひらがなだけの2通りで読んで、近いほうにする(「キャスター」が「キヤスれ」にならないように。v=25) */
+  let gs;
+  if (kataOnly(q)) { const k = seg('kata'), h = seg('hira'); gs = h.cost < k.cost ? h : k; } else gs = seg();
   gs.forEach(g => { if (r.sm[gkey(r, g)]) g.ch = flipSmall(g.ch); });
   return gs;
 }

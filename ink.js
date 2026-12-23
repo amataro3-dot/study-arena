@@ -187,7 +187,7 @@
     /* 漢字の候補は、線を1本ずつくらべて形が合うときだけ選ぶ(でたらめな線が答えの漢字にならないように)。
        形が合う漢字があれば、それを選ぶ。なければ漢字以外(かな)の中から選ぶ */
     const isK = c => /[\u4e00-\u9fff]/.test(c);
-    const kOK = cands.filter(c => isK(c) && has(c) && DB[c].length === n).map(c => [c, kanji(strokes, c, { mean: .1, max: .2 })]).filter(([, r]) => r.shape).sort((x, y) => x[1].mean - y[1].mean);
+    const kOK = cands.filter(c => isK(c) && has(c) && DB[c].length === n).map(c => [c, kanji(strokes, c, { mean: DB[c].length >= AIP.KN ? AIP.KM : .1, max: K.MAX })]).filter(([, r]) => r.shape).sort((x, y) => x[1].mean - y[1].mean);
     if (kOK.length) return { ch: kOK[0][0], d: kOK[0][1].mean, list: out.slice(0, 5) };
     const rest = out.filter(([c]) => !isK(c)), best = rest[0];
     if (!best || best[1] > (opt.miss || MISS)) return { ch: '?', d: best ? best[1] : 1, list: out.slice(0, 5) };
@@ -200,7 +200,7 @@
      data/ai.js がまだ読めていないとき・数字のときは、お手本とくらべるだけ(readT)。漢字の書き取りの〇✕(kanji)には使わない */
   let AI = null;
   /* TOP: お手本ともくらべる字の数 / LW: AIのそれらしさの重み / LMAX: それらしさの上限 / DW: お手本との近さの重み / MISS: これより遠いと「?」 */
-  const AIP = { TOP: 4, LW: .03, LMAX: 8, DW: .6, MISS: .16 };
+  const AIP = { TOP: 4, LW: .03, LMAX: 8, DW: .6, MISS: .16, KM: .11, KN: 6 };
   /* {cl: 字のならび(最後が「字ではない」), net: [{t: 'c'|'d', sh, st, p, s(字の幅), b, w}]}。b・s は数、w は -127〜127 を base64 にしたもの */
   G.SA_AI = o => {
     const net = o.net.map(l => {
@@ -258,18 +258,26 @@
     if (!AI || !strokes.length || opt.old || cs.length < 20 || cs.some(c => c >= '0' && c <= '9')) return readT(strokes, cands, opt);
     /* 答えに漢字があるときは、先に漢字を見る(形が合うときだけ。前と同じ) */
     if (cs.length < cands.length) {
-      const k = cands.filter(c => isK(c) && has(c) && DB[c].length === strokes.length).map(c => [c, kanji(strokes, c, { mean: .1, max: .2 })]).filter(([, r]) => r.shape).sort((x, y) => x[1].mean - y[1].mean)[0];
+      const k = cands.filter(c => isK(c) && has(c) && DB[c].length === strokes.length).map(c => [c, kanji(strokes, c, { mean: DB[c].length >= AIP.KN ? AIP.KM : .1, max: K.MAX })]).filter(([, r]) => r.shape).sort((x, y) => x[1].mean - y[1].mean)[0];
       if (k) return { ch: k[0], d: k[1].mean, list: [] };
     }
-    const { lp, ks } = aiLog(strokes, cs), top = ks.sort((a, b) => lp[b] - lp[a]).slice(0, AIP.TOP), out = [];
-    for (const c of top) {
+    const { lp, ks } = aiLog(strokes, cs), sc = {};
+    ks.sort((a, b) => lp[b] - lp[a]);
+    /* 1字の近さ(お手本との近さ + AIのそれらしさ) */
+    const score = c => {
+      if (sc[c]) return sc[c];
       const same = cs.filter(x => x.toLowerCase() === c); let d = 1, ch = same[0];
       for (const x of same) { const r = readT(strokes, [x], { miss: 9 }); if (r.ch && r.ch !== '?' && r.d < d) { d = r.d; ch = x; } }
-      out.push([ch, AIP.DW * d + AIP.LW * Math.min(AIP.LMAX, -lp[c])]);
-    }
-    out.sort((a, b) => a[1] - b[1]);
-    const b = out[0];
-    return b[1] > (opt.miss || AIP.MISS) ? { ch: '?', d: b[1], list: out } : { ch: b[0], d: b[1], list: out, up: /[A-Z]/.test(b[0]) };   /* up: 英語の大文字の形 */
+      return (sc[c] = [ch, AIP.DW * d + AIP.LW * Math.min(AIP.LMAX, -lp[c])]);
+    };
+    const best = l => {
+      const out = l.slice(0, AIP.TOP).map(score).sort((a, b) => a[1] - b[1]), b = out[0];
+      return b[1] > (opt.miss || AIP.MISS) ? { ch: '?', d: b[1], list: out } : { ch: b[0], d: b[1], list: out, up: /[A-Z]/.test(b[0]) };   /* up: 英語の大文字の形 */
+    };
+    const r = best(ks);
+    /* opt.two: カタカナだけで読んだとき(kata)と、ひらがなだけで読んだとき(hira)も返す(ー はどちらにも入れる)。segment の side で使う(v=25) */
+    if (opt.two) { r.kata = best(ks.filter(c => !(c >= '\u3041' && c <= '\u3096'))); r.hira = best(ks.filter(c => !(c >= '\u30a1' && c <= '\u30fa'))); }
+    return r;
   }
   /* 字の近さ(お手本どうし)。似た字を探すのに使う */
   const near = (a, b) => match(tcloud(a), tcloud(b));
@@ -470,7 +478,7 @@
      返す: 左から順に [{ch, d, idx(線の番号), x0, x1}]
      やり方: ①横に重なる線をまとめて「かたまり」にする ②となりどうしのかたまりを 1〜4 個合わせて1字にする分け方を
      全部ためし(動的計画法)、読んだ字の近さの合計がいちばん小さい分け方を選ぶ(「い」「け」「に」や「゛」もこれで1字になる) */
-  const SEG = { ASP: .4, ASPT: .45, MUL: .7, LAM: 0, WIDE: 1.55, GAP: 1, TINY: .2, MAXK: 4, OFF: .06, EN: .05 };
+  const SEG = { ASP: .4, ASPT: .45, MUL: .7, LAM: 0, WIDE: 1.55, GAP: 1, TINY: .2, MAXK: 4, OFF: .06, EN: .05, BAR: .4, BARY: .45 };   /* BAR: 横長の「ー」は、字の大きさのこの割合より長ければ、お手本より短くても ななめでもよい(短いのは「ン」の点かもしれない。v=25) */
   const acache = {};
   const aspect = c => acache[c] || (acache[c] = (() => { const b = bbox(DB[c].map(toPts).flat()); return Math.max(b.w, 13) / Math.max(b.h, 13); })());
   function segment(strokes, readFn, o = {}) {
@@ -496,6 +504,7 @@
         p.idx.push(...b.idx); p.x1 = Math.max(p.x1, b.x1); p.y0 = Math.min(p.y0, b.y0); p.y1 = Math.max(p.y1, b.y1); bl.splice(i, 1); i--;
       }
     }
+    const top = Math.min(...bl.map(b => b.y0)), bot = Math.max(...bl.map(b => b.y1));   /* 行の上と下 */
     const m = bl.length, best = new Array(m + 1).fill(1e9), from = new Array(m + 1).fill(0), res = new Array(m + 1);
     best[0] = 0;
     const cache = o.cache || {}, keyOf = o.key || (p => p.length + ':' + p[0] + ':' + p[p.length - 1]);
@@ -515,10 +524,11 @@
         /* o.need: 読む前に「まだ読んでいない字」を集めるだけ(読むのは呼んだほうが少しずつ行う) */
         if (!cache[key] && o.need) { o.need.push({ key, idx }); r = { ch: '?', d: 1 }; }
         else r = cache[key] || (cache[key] = readFn(idx.map(i => strokes[i])));
+        if (o.side && r[o.side]) r = r[o.side];
         r = { ch: r.ch, d: r.ch === '?' ? Math.max(.3, r.d) : r.d, up: r.up };
         if (sz < em * SEG.TINY) r.d += .12;                    /* 小さすぎる字は、となりと合わせやすく */
         /* 形の縦横の割合がお手本とちがうほど遠くする(「66」を横長の「9」と読まないように) */
-        if (r.ch !== '?' && has(r.ch)) { const ga = Math.max(x1 - x0, em * .12) / Math.max(y1 - y0, em * .12), ta = aspect(r.ch); r.d += SEG.ASP * Math.max(0, Math.abs(Math.log(ga / ta)) - SEG.ASPT); }
+        if (r.ch !== '?' && has(r.ch)) { const ga = Math.max(x1 - x0, em * .12) / Math.max(y1 - y0, em * .12), ta = aspect(r.ch); if (!(r.ch === 'ー' && ga >= 2 && x1 - x0 >= em * SEG.BAR && (y0 + y1) / 2 >= top + (bot - top) * SEG.BARY)) r.d += SEG.ASP * Math.max(0, Math.abs(Math.log(ga / ta)) - SEG.ASPT); }
       }
       /* EN: 英語で、はなれた線を合わせて大文字に見えるときは、合わせにくくする(「bl」を「H」と読まないように。v=20) */
       if (k > 1 && r.up) r.d += SEG.EN * (k - 1);
@@ -527,6 +537,7 @@
       if (c < best[e]) { best[e] = c; from[e] = e - k; res[e] = { ch: r.ch, d: r.d, idx, x0, x1 }; }
     }
     const out = []; for (let e = m; e > 0; e = from[e]) out.unshift(res[e]);
+    out.cost = best[m];
     return out;
   }
   /* 横長のわくの1字分の線を、1字のマス(0〜109)に入れなおす(みんなの答えで1字ずつ並べるため) */
