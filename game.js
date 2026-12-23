@@ -3,7 +3,7 @@
    手書きの読み取りと漢字の判定は ink.js(Ink)、問題は questions.js(SAQ)と math.js(SAMath)
    データの場所(Firebase Realtime Database。Muddy's Games の共通プロジェクト)
    sa-rooms/<ルームID 4けた>
-     state: lobby(ロビー) / test(テスト中) / result(1回ごとの結果) / table(公式戦の合計ポイント) / final(優勝)
+     state: lobby(ロビー) / team(ダブルス・4人でチャレンジ。team.js) / test(テスト中) / result(1回ごとの結果) / table(公式戦の合計ポイント) / final(優勝)
      players/<uid>: {name, joined}  先に入った人が管理者。8人まで
      set: {mode: 'normal'|'official', rounds: 3|5|7, g: 学年, s: 教科}  管理者が決める
      sr: 公式戦のとちゅう {rounds, hist/<回>: {g, s, pts/<uid>: ポイント, nm/<uid>: 名前}}
@@ -202,6 +202,8 @@ let solo = null;       /* ひとりで練習 {g, s} */
 let page = '';         /* いまの画面 */
 let gone = {}, gwt = 0;
 const nowS = () => Date.now() + off;
+/* サーバーの時刻(テストプレイ用のページは Firebase がないので、この端末の時刻) */
+const TS = () => typeof firebase === 'undefined' ? Date.now() : firebase.database.ServerValue.TIMESTAMP;
 const plist = () => Object.entries((room && room.players) || {}).sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0));
 const isHost = () => { const p = plist(); return p.length > 0 && p[0][0] === me.id; };
 const colorOf = u => { const i = plist().findIndex(([id]) => id === u); return PP.COLORS[(i >= 0 ? i : PP.hash(u || '?')) % PP.COLORS.length]; };
@@ -227,7 +229,7 @@ ${PP.doodle()}
 <div class="row"><i>${T('学年')}</i><div class="pick">${[1, 2, 3, 4, 5, 6].map(v => pick('data-g', v, T('{g}年', { g: v }), v === g)).join('')}</div></div>
 <div class="row"><i>${T('教科')}</i><div class="pick">${['koku', 'san', 'ri', 'sha', 'ei', 'all'].map(v => pick('data-s', v, subjName(v), v === s, !subs.includes(v))).join('')}</div></div>
 <button id="so" class="btn wide"><span>${T('はじめる')}</span></button>
-<div class="memo about"><h4>${T('Study Arena とは')}</h4><p>${T('小学1〜6年の国語・算数・理科・社会・英語のテストを、スマホに手書きで解いて点数を競います。漢字は書き順も点数に入ります。1つのルームに8人まで、ひとりでの練習もできます。')}</p></div>
+<div class="memo about"><h4>${T('Study Arena とは')}</h4><p>${T('小学1〜6年の国語・算数・理科・社会・英語のテストを、スマホに手書きで解いて点数を競います。漢字は書き順も点数に入ります。1つのルームに8人まで、ひとりでの練習もできます。')}${T('2人1組のダブルスと、4人でチャレンジもあります。')}</p></div>
 ${FOOT}</div>`;
   langSwitchInit(saveName);
   const keep = () => { saveName(); const cd = $('cd').value; return () => { $('cd').value = cd; }; };
@@ -236,6 +238,7 @@ ${FOOT}</div>`;
   $('mk').onclick = () => enter(true);
   $('jn').onclick = () => enter(false);
   $('so').onclick = () => { saveName(); startSolo(g, s); };
+  if (window.SATrial) SATrial.home();   /* テストプレイ用のページだけ(tools/trial.js) */
 }
 function saveName() { const el = $('nm'); const v = el && el.value.trim(); if (v) { me.name = v; LS.set('sa-name', v); } }
 
@@ -247,7 +250,7 @@ function startSolo(g, s) {
 
 /* ===== テスト ===== */
 /* tst: {key, g, s, qs, at, solo, i(見ている問題), a:[{v, ink, kst, pt, done}], fi(分数・あまりの、書いているらん), sent, pad, timer} */
-function stopTest() { if (tst) { clearInterval(tst.timer); tst.pad && tst.pad.stop(); } }
+function stopTest() { stopTeam(); if (tst) { clearInterval(tst.timer); tst.pad && tst.pad.stop(); } }
 async function beginTest(t) {
   stopTest();
   const key = t.solo ? 'solo' + t.seed : code + ':' + t.n + ':' + t.seed;
@@ -867,6 +870,7 @@ ${top}${tbl}<div class="note">${note}</div><div class="btns">${bt}</div><div cla
 
 /* ===== ロビー ===== */
 function drawLobby() {
+  if (!room.sr && teamSet().play !== 'test') return drawTeamLobby();
   page = 'lobby'; stopTest(); tst = null; rv = null; guard('room', leave);
   const host = isHost(), ps = plist(), hid = (ps[0] || [])[0], st = room.set || {}, sr = room.sr;
   const mode = sr ? 'official' : st.mode || 'normal', rounds = sr ? sr.rounds : st.rounds || 3, g = st.g || 3, subs = subjectsOf(g), s = subs.includes(st.s) ? st.s : 'san';
@@ -874,7 +878,7 @@ function drawLobby() {
   const pick = (k, v, label, sel, dis) => `<button class="pk ${dis ? 'off' : ''}" data-k="${k}" data-v="${v}" ${!host || dis ? 'disabled' : ''}>${label}${sel ? PP.ring(PP.RED, k + v, 2.2) : ''}</button>`;
   app.innerHTML = `<div class="lobby"><div class="hd">${logo(false)}<div class="tag rid">${T('ルームID')}<b>${esc(code)}</b></div></div>
 <div class="memo mem"><div class="mh">${T('メンバー {n}/8', { n: ps.length })}</div><div class="ms">${ps.map(([u, p]) => `<div class="p">${PP.seal(colorOf(u), p.name)}<span class="${u === me.id ? 'me' : ''}" style="color:${colorOf(u)}">${esc(p.name)}${u === me.id ? T('(自分)') : ''}</span>${u === hid ? PP.crown : ''}</div>`).join('')}</div></div>
-<div class="set"><span class="ttl">${host ? T('設定(管理者)') : T('設定')}</span>
+<div class="set"><span class="ttl">${host ? T('設定(管理者)') : T('設定')}</span>${playRow('test', pick, !!sr)}
 <div class="row"><i>${T('形式')}</i><div class="pick">${pick('mode', 'normal', T('ふつう'), mode === 'normal', !!sr)}${pick('mode', 'official', T('公式戦'), mode === 'official', !!sr)}</div></div>
 ${mode === 'official' ? `<div class="row"><i>${T('回数')}</i><div class="pick">${[3, 5, 7].map(v => pick('rounds', v, T('{n}回戦', { n: v }), v === rounds, !!sr)).join('')}</div></div>` : ''}
 <div class="row"><i>${T('学年')}</i><div class="pick">${[1, 2, 3, 4, 5, 6].map(v => pick('g', v, T('{g}年', { g: v }), v === g)).join('')}</div></div>
@@ -886,7 +890,7 @@ ${host ? `<button id="st" class="btn main wide"><span>${mode === 'official' ? T(
   if (!host) return;
   app.querySelectorAll('.pk').forEach(b => b.onclick = () => {
     const k = b.dataset.k, v = b.dataset.v, up = {};
-    up[k] = k === 'mode' ? v : +v;
+    up[k] = k === 'mode' || k === 'play' ? v : +v;
     if (k === 'g' && !subjectsOf(+v).includes(s)) up.s = 'san';
     if (k === 's') up.s = v;
     ref.child('set').update(up);
@@ -894,7 +898,7 @@ ${host ? `<button id="st" class="btn main wide"><span>${mode === 'official' ? T(
   $('st').onclick = () => {
     const seed = Math.floor(Math.random() * 1e9), qs = buildTest(g, s, seed, seenAll());
     const pl = {}; ps.forEach(([u]) => pl[u] = 1);
-    const up = { state: 'test', ans: null, prog: null, test: { n: mode === 'official' ? next : ((room.test && room.test.n) || 0) + 1, g, s, seed, qs, pl, at: firebase.database.ServerValue.TIMESTAMP } };
+    const up = { state: 'test', ans: null, prog: null, test: { n: mode === 'official' ? next : ((room.test && room.test.n) || 0) + 1, g, s, seed, qs, pl, at: TS() } };
     if (mode === 'official' && !sr) up.sr = { rounds, hist: {} };
     ref.update(up);
   };
@@ -973,6 +977,7 @@ function onRoom() {
   if (st === 'result') { if (page === 'review' && rv) return drawReview(); return drawResult(); }
   if (st === 'table') return drawTable(false);
   if (st === 'final') return drawTable(true);
+  if (st === 'team' && room.tm) return onTeam();
   drawLobby();
 }
 /* 管理者: 全員が提出したか、5分(+少し)たったら、結果へ */
@@ -988,7 +993,7 @@ function hostCheck() {
 /* 抜けた人を見つけた時刻(戻ってきたら消す) */
 function watchGone() {
   const pl = room.players || {}, now = Date.now();
-  Object.keys((room.test && room.test.pl) || {}).forEach(u => { if (pl[u]) delete gone[u]; else gone[u] = gone[u] || now; });
+  Object.keys(Object.assign({}, room.test && room.test.pl, room.tm && room.tm.nm)).forEach(u => { if (pl[u]) delete gone[u]; else gone[u] = gone[u] || now; });
 }
 /* テスト中の時計で、管理者は結果に進めるか見る */
 setInterval(() => { if (room && room.state === 'test') hostCheck(); }, 1000);

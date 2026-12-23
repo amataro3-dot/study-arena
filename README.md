@@ -66,3 +66,9 @@
 ## 版を上げるとき
 
 `node tools/set-version.mjs 2` のように、新しい番号で動かす(index.html の `?v=` と、ink.js が読む data/*.js の番号がそろう)。
+
+## ダブルス・4人でチャレンジ(v=23)
+- `team.js`: 2つのモードの席・進行・発表・コールド・順位(データの場所は先頭のコメント)
+- `questions2.js`: 2文字の答えの問題・4文字の言葉・ダブルスの算数(`SAQ2`)。足すときは、それぞれのうしろに足して `node tests/team-test.mjs`
+- `data/kanji7.js`: 中学で習う漢字の書き順(大人向けのときだけ読む)。字の一覧は `tests/grades.json` の "7"
+- `tools/trial.js`: テストプレイ用のページだけで読む「お試し」(相手はコンピューター)

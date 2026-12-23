@@ -59,7 +59,7 @@ readTest('英字(大小は同じ)', LAT, LAT, N, 1, .15, true);
 readTest('ひらがな(つよくゆがめる)', HIRA, HIRA, N, 1.5);
 
 /* 理科・社会: ひらがな+答えの漢字+似た字。答えの漢字は正しく読めるか / ほかの漢字を書いたら答えにならないか */
-const G = JSON.parse(readFileSync(new URL('../tests/grades.json', import.meta.url), 'utf8'));
+const G = JSON.parse(readFileSync(new URL('../tests/grades.json', import.meta.url), 'utf8')); delete G[7];   // 中学の漢字(kanji7.js)は team-test.mjs で見る
 const KALL = Object.values(G).join('');
 {
   let ok = 0, all = 0, fa = 0, fall = 0, scr = 0, sall = 0;

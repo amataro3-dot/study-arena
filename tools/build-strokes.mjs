@@ -4,6 +4,7 @@
 // 作るもの:
 //   data/base.js    … ひらがな・カタカナ・ー・数字・英字(読み取りの候補)
 //   data/kanji1.js〜kanji6.js … 学年ごとの漢字(書き取りの判定・お手本・書き順のアニメ)
+//   data/kanji7.js … 中学で習う漢字(grades.json に "7" があるとき。ダブルス・4人でチャレンジの大人向けで使う)
 // 1字は「線の配列」。線は [x0,y0,x1,y1,…](0〜109 のマス。KanjiVG と同じ大きさ)。書き順の順に並ぶ。
 // KanjiVG(https://kanjivg.tagaini.net/)は Ulrich Apel さんの作品で、CC BY-SA 3.0。
 // このデータも同じライセンス(data/LICENSE-KANJIVG.txt)。
@@ -76,3 +77,5 @@ const hira = range(0x3041, 0x3093), kata = range(0x30a1, 0x30f4);
 const base = [...hira, ...kata, 'ー', ...range(0x30, 0x39), ...range(0x41, 0x5a), ...range(0x61, 0x7a)];
 writeData('base.js', base, 'ひらがな・カタカナ・ー・数字・英字の書き順(読み取りの候補)');
 for (let g = 1; g <= 6; g++) writeData(`kanji${g}.js`, [...grades[g]], `小${g}で習う漢字(学年別漢字配当表)の書き順`);
+/* 中学で習う漢字(常用漢字の残り)と、「4人でチャレンジ」などの答えに使う字(v=23。大人向けのときだけ読む) */
+if (grades[7]) writeData('kanji7.js', [...grades[7]], '中学で習う漢字と、大人向けの問題の答えに使う字の書き順');

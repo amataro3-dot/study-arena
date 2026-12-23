@@ -316,3 +316,96 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .inks{display:flex;flex-direction:column;align-items:center;gap:5px;margin-top:22px}
 .inks small{font-size:11.5px;color:var(--sub)}
 .inks .btn:disabled{opacity:.7}
+
+/* ===== ダブルス・4人でチャレンジ(v=23。team.js) ===== */
+.row>i{white-space:nowrap}
+.lobby.team .row>i{width:42px}
+.lobby.team .pk{padding:4px 5px;font-size:13.5px}
+.lobby.team .set{margin-top:20px;padding:14px 10px 7px}
+.team .sh{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 0;font-size:15px}
+.team .sh small{font-size:11.5px;color:var(--sub);margin-left:6px}
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:13px 12px;margin-top:14px}
+.pr{position:relative;background:#fffef8;box-shadow:0 1px 3px #0003;padding:5px 9px 8px;min-width:0}
+.pr .n{font-size:13px;color:var(--sub);display:flex;align-items:baseline;gap:4px}
+.pr .n b{position:relative;z-index:0;font:700 25px/1 "Caveat",cursive;color:var(--ink);padding:0 4px}
+.pr.on .n b:before{content:"";position:absolute;left:-2px;right:-2px;top:5px;bottom:2px;background:var(--mk);z-index:-1;border-radius:4px 7px 3px 8px;transform:rotate(-3deg)}
+.se{position:relative;width:100%;height:36px;margin-top:6px;display:flex;align-items:center;gap:5px;padding:0 7px;font-size:14px;white-space:nowrap;min-width:0}
+.se>*{position:relative}.se>.frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.se .nm{overflow:hidden;text-overflow:ellipsis}.se .cr{width:18px;height:15px;flex:none}
+.se.no{color:#9aa6bd;justify-content:center;font-size:13px}
+.seats.four .se{height:52px;margin:0;font-size:15px}
+.stand{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:12px 2px 0;font-size:13px;color:var(--sub);min-height:22px}
+.stand .p{height:24px;font-size:13px}
+.lobby.team #st{margin-top:12px}
+.tfo{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:6px}
+
+.teamq .timer,.teamr .timer{flex:none}
+.sc{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px}
+.sc>div{position:relative;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.sc .frame,.sl .frame,.mini .frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sc .in{position:relative;display:flex;align-items:center;gap:1px}.sc .in .st{width:20px;height:20px}
+.sc .in span{position:relative;opacity:.45}.sc .in span.dn{opacity:1}
+.sc .L,.teame .L{font:700 21px/1 "Caveat",cursive;margin-right:4px;color:var(--sub)}
+.sc .s2{position:relative;font-size:10.5px;color:var(--sub)}.sc .s2 b{font:700 21px/1 "Caveat",cursive;color:var(--ink)}
+.teamq .q{min-height:0;margin-top:9px}.teamq .q p{word-break:keep-all;overflow-wrap:anywhere;margin-top:4px;line-height:1.55}
+.teamq .q p.math{margin-top:6px;word-break:normal}
+.sl{display:flex;justify-content:center;gap:10px;margin-top:10px}
+.sl>div{position:relative;width:74px;text-align:center;font-size:11.5px;color:var(--sub);white-space:nowrap}
+.sl>.pt{font:700 34px/1 "Caveat",cursive;color:var(--ink);align-self:center;margin:0 -8px}
+.sl .c{position:relative;height:56px;width:56px;margin:0 auto 3px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#8a93a6}
+.sl .c>span{position:relative}.sl .c em{font-style:normal;color:var(--me)}.sl .c b{font-weight:400;font-size:34px;line-height:1;color:var(--ink)}
+.sl .nm{display:flex;align-items:center;justify-content:center;gap:2px;font-size:12.5px;overflow:hidden}.sl .nm .st{width:19px;height:19px}
+.lead{text-align:center;font-size:15.5px;margin-top:8px}.lead b{font-weight:400;color:var(--me);font-size:19px}
+.teamq .kpad{margin-top:7px}.teamq .krow{margin-top:11px}.teamq .krow .btn{min-height:42px}.teamq .go{margin-top:10px}
+.teamq .mt{margin-top:10px}.teamq .pad.memop.lo{height:124px}
+.teamq .tbot{margin-top:10px}
+.teamq .wtx{margin-top:26px}
+.keys.five{grid-template-columns:repeat(5,1fr)}
+.keys .btn.on{background:var(--mk)}
+.tmy{width:170px;height:170px;margin:12px auto 0;background:#fffef8;box-shadow:0 1px 5px #0003;padding:10px;display:flex;align-items:center;justify-content:center;transform:rotate(-1deg)}
+.hwg{width:100%;height:100%}
+
+.timer.y{background:#ffe680;box-shadow:0 2px 3px #0002;padding:4px 10px 3px;font-size:12px;transform:rotate(2deg)}
+.timer.y b{font:700 25px/1 "Caveat",cursive}
+.teamr{overflow:hidden;margin:0 -16px;padding:0 16px;min-height:640px}
+.teamr .q{min-height:52px;margin-top:10px}.teamr .q p{font-size:15px;line-height:1.55;margin:0;word-break:keep-all;overflow-wrap:anywhere}.teamr .q p.math{font-size:26px}
+.stage{position:relative;height:540px}
+.stage .rv,.stage .rs{position:absolute;left:0;right:0;top:0}
+.intro{position:absolute;left:0;right:0;top:60px;text-align:center;font-size:36px;z-index:2}
+.intro span{display:inline-block;padding:6px 22px;background:#ffe680;box-shadow:0 3px 6px #0002;white-space:nowrap}
+.who{position:relative;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.teamr .rv .who small{font-size:13px;color:var(--sub);margin-bottom:3px}
+.teamr .rv .who div{display:flex;align-items:center;gap:6px;font-size:clamp(18px,6.6vw,26px);white-space:nowrap}.teamr .rv .who div .st{width:36px;height:36px}
+.big{position:relative;width:256px;height:256px;margin:14px auto 0}
+.big .pp{position:absolute;inset:0;display:block;width:auto;background:#fffef8;box-shadow:0 2px 7px #0003}
+.big .pp:before{content:"";position:absolute;left:38%;top:-9px;width:66px;height:18px;background:#e6d6a8cc;transform:rotate(-3deg)}
+.big .g{position:absolute;inset:6px;display:flex;align-items:center;justify-content:center}.big .g .blank{font-size:34px}
+.big .bz{position:absolute;left:-34px;top:-34px;width:324px;height:324px}
+.mini{display:grid;gap:8px;margin-top:28px}
+.mini>div{position:relative;height:88px;display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:6px;font-size:12px;min-width:0}
+.mini .h{position:relative;display:flex;align-items:center;gap:1px;height:22px;max-width:100%;overflow:hidden;white-space:nowrap}.mini .h .st{width:19px;height:19px}.mini .h b{font:700 21px/1 "Caveat",cursive;margin-right:4px}
+.mini .cs{position:relative;display:flex;gap:3px;align-items:center}
+.mini .c{position:relative;width:32px;height:44px;display:flex;align-items:center;justify-content:center;font:700 22px/1 "Caveat",cursive;color:#b8bfcc}
+.mini .c>i{position:absolute;left:0;top:6px;width:32px;height:32px;display:flex;align-items:center;justify-content:center}
+.mini .blank,.cd2 .blank{font:11px/1.2 "Yusei Magic",sans-serif;white-space:nowrap}
+.mini.q1 .c,.mini.q1 .c>i{width:50px;height:50px}.mini.q1 .c>i{top:0}
+.dt{font:700 24px/1 "Caveat",cursive;color:var(--ink);margin:0 -3px}
+.keys .dt{margin:14px 0 0}
+.cor2{text-align:center;color:var(--me);font-size:17px;height:62px;display:flex;align-items:center;justify-content:center;gap:12px}.cor2 b{font-weight:400;font-size:44px;letter-spacing:4px;line-height:1}.cor2 .fr{font-size:29px}
+.cards2{display:grid;grid-template-columns:1fr 1fr;gap:14px 13px;margin-top:12px}
+.cd2{position:relative;background:#fffef8;box-shadow:0 1px 4px #0003;padding:6px 8px 6px;height:178px;min-width:0}
+.cd2 .w{display:flex;align-items:center;gap:2px;font-size:12px;height:24px;white-space:nowrap;overflow:hidden}.cd2 .w .st{width:20px;height:20px}.cd2 .w b{font:700 25px/1 "Caveat",cursive;margin-right:4px}
+.cd2 .hh{position:relative;height:92px;display:flex;align-items:center;justify-content:center;gap:4px}
+.cd2 .hh>i{position:relative;width:64px;height:64px;display:flex;align-items:center;justify-content:center;font-style:normal}.cd2 .hh.one>i{width:86px;height:86px}
+.cd2 .hh small{position:absolute;right:-2px;bottom:-9px;font-size:11px;color:#9aa6bd}
+.cd2 .mkw{position:absolute;inset:-2px 0}.cd2 .mk{width:100%;height:100%}
+.cd2 .pt{display:flex;align-items:baseline;justify-content:space-between;margin-top:9px;border-top:1.4px dashed #c3cad8;padding:4px 3px 0;font-size:12px;color:var(--sub)}
+.cd2 .pt b{font:700 31px/1 "Caveat",cursive;color:var(--ink)}.cd2 .pt em{font:700 27px/1 "Caveat",cursive;color:var(--me)}
+.bn{position:absolute;right:-7px;top:-18px;background:#ffe680;box-shadow:0 2px 4px #0003;padding:4px 9px;font-size:13px;color:#b3261e;white-space:nowrap;z-index:3}
+.nx{text-align:center;font-size:14px;color:var(--sub);margin-top:14px;min-height:26px}.nx b{font:700 25px/1 "Caveat",cursive;color:var(--me);margin-left:4px}
+
+.teame .win .stps .st{width:40px;height:40px}.teame .win .stps.n3 .st,.teame .win .stps.n4 .st{width:30px;height:30px}
+.teame .win .wn{font-size:23px;white-space:normal;line-height:1.25;height:58px;top:148px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 4px}.teame .win .wn b{font:700 30px/1 "Caveat",cursive;color:var(--sub)}
+.teame .win .wp{top:208px}.teame .win{height:246px}
+.teame .rank{margin-top:6px}.teame .nm i{font-style:normal;color:var(--sub);margin:0 5px}
+.teame .mk1{gap:3px;padding-left:28px}.teame .mk1 .ms{display:block;width:19px;height:19px}
