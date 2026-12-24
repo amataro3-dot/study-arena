@@ -187,8 +187,8 @@
     /* 漢字の候補は、線を1本ずつくらべて形が合うときだけ選ぶ(でたらめな線が答えの漢字にならないように)。
        形が合う漢字があれば、それを選ぶ。なければ漢字以外(かな)の中から選ぶ */
     const isK = c => /[\u4e00-\u9fff]/.test(c);
-    const kOK = cands.filter(c => isK(c) && has(c) && DB[c].length === n).map(c => [c, kanji(strokes, c, { mean: DB[c].length >= AIP.KN ? AIP.KM : .1, max: K.MAX })]).filter(([, r]) => r.shape).sort((x, y) => x[1].mean - y[1].mean);
-    if (kOK.length) return { ch: kOK[0][0], d: kOK[0][1].mean, list: out.slice(0, 5) };
+    const kOK = kread(strokes, cands);
+    if (kOK) return { ch: kOK[0], d: kOK[1], list: out.slice(0, 5) };
     const rest = out.filter(([c]) => !isK(c)), best = rest[0];
     if (!best || best[1] > (opt.miss || MISS)) return { ch: '?', d: best ? best[1] : 1, list: out.slice(0, 5) };
     return { ch: best[0], d: best[1], list: out.slice(0, 5) };
@@ -258,8 +258,8 @@
     if (!AI || !strokes.length || opt.old || cs.length < 20 || cs.some(c => c >= '0' && c <= '9')) return readT(strokes, cands, opt);
     /* 答えに漢字があるときは、先に漢字を見る(形が合うときだけ。前と同じ) */
     if (cs.length < cands.length) {
-      const k = cands.filter(c => isK(c) && has(c) && DB[c].length === strokes.length).map(c => [c, kanji(strokes, c, { mean: DB[c].length >= AIP.KN ? AIP.KM : .1, max: K.MAX })]).filter(([, r]) => r.shape).sort((x, y) => x[1].mean - y[1].mean)[0];
-      if (k) return { ch: k[0], d: k[1].mean, list: [] };
+      const k = kread(strokes, cands);
+      if (k) return { ch: k[0], d: k[1], list: [] };
     }
     const { lp, ks } = aiLog(strokes, cs), sc = {};
     ks.sort((a, b) => lp[b] - lp[a]);
@@ -297,8 +297,8 @@
   }
   /* 2本の線のずれ(向きは見ない) */
   function sdist(a, b) {
-    let f = 0, r = 0;
-    for (let i = 0; i < NS; i++) { f += Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]); r += Math.hypot(a[i][0] - b[NS - 1 - i][0], a[i][1] - b[NS - 1 - i][1]); }
+    let f = 0, r = 0;   /* Math.hypot は遅いので使わない(v=31) */
+    for (let i = 0; i < NS; i++) { const p = a[i], u = b[i], w = b[NS - 1 - i], x = p[0] - u[0], y = p[1] - u[1], s = p[0] - w[0], t = p[1] - w[1]; f += Math.sqrt(x * x + y * y); r += Math.sqrt(s * s + t * t); }
     return Math.min(f, r) / NS;
   }
   /* いちばんよい組み合わせ(ハンガリアン法)。cost[i][j] → 組み合わせ a[i]=j */
@@ -322,21 +322,33 @@
   }
   /* 横と縦の大きさ・場所を、お手本に合わせなおす(細長く書いた・平たく書いたを許す) */
   function refit(D, T, a) {
+    const up = D.map((p, i) => sdir(p, T[a[i]]));
     const fit = k => { let sx = 0, st = 0, sxx = 0, sxt = 0, n = 0;
-      D.forEach((p, i) => p.forEach((q, m) => { const t = sdir(p, T[a[i]]) ? T[a[i]][m] : T[a[i]][NS - 1 - m]; sx += q[k]; st += t[k]; sxx += q[k] * q[k]; sxt += q[k] * t[k]; n++; }));
+      D.forEach((p, i) => p.forEach((q, m) => { const t = up[i] ? T[a[i]][m] : T[a[i]][NS - 1 - m]; sx += q[k]; st += t[k]; sxx += q[k] * q[k]; sxt += q[k] * t[k]; n++; }));
       const den = n * sxx - sx * sx; let g = den > 1e-9 ? (n * sxt - sx * st) / den : 1; g = Math.max(.6, Math.min(1.6, g));
       return [g, (st - g * sx) / n]; };
     const [gx, ox] = fit(0), [gy, oy] = fit(1);
     return D.map(p => p.map(([x, y]) => [x * gx + ox, y * gy + oy]));
   }
   /* その線は、お手本と同じ向きか(向きは点数に入れないが、合わせなおすときに使う) */
-  const sdir = (a, b) => { let f = 0, r = 0; for (let i = 0; i < NS; i++) { f += Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]); r += Math.hypot(a[i][0] - b[NS - 1 - i][0], a[i][1] - b[NS - 1 - i][1]); } return f <= r; };
+  const sdir = (a, b) => { let f = 0, r = 0; for (let i = 0; i < NS; i++) { const p = a[i], u = b[i], w = b[NS - 1 - i], x = p[0] - u[0], y = p[1] - u[1], s = p[0] - w[0], t = p[1] - w[1]; f += Math.sqrt(x * x + y * y); r += Math.sqrt(s * s + t * t); } return f <= r; };
   /* 判定のきびしさ(線のずれ。いちばん長い辺を 1 とする) */
   /* v=12: 0.085/0.17 → 0.10/0.20(本物の手書きで、合っているのに✕になったため。2026-12-19) */
   /* v=17: 0.10 → 0.105(「内」「女」が、合っているのに ぎりぎり✕になったため。2026-12-22) */
   /* v=18: 0.105 → 0.11(「恩」「式」が ぎりぎり✕)。DOT: お手本で この長さより短い線(点など。1マスは 109)は、長さをくらべない(「結」「空」の点が長めで✕になったため。2026-12-22) */
   /* v=19: TOL: 長さのくらべは、長いはずの線が 短いはずの線の 9割より短いときだけ✕(「気」「集」「細」が、同じくらいの長さで✕になったため。2026-12-23) */
-  const K = { MEAN: .11, MAX: .20, DOT: 40, TOL: .9, LEN: 1.5, MEAN1: .085, MAX1: .17, GAP: .12 };
+  const K = { MEAN: .11, MAX: .20, DOT: 40, TOL: .9, LEN: 1.5, MEAN1: .085, MAX1: .17, GAP: .12, LM: .135, LX: .27, LG: .01, LGL: .02, RN: 6 };
+  /* v=31: ラインをこえても、LM・LX までなら「同じ画数の漢字を全部くらべて、答えの字がいちばん近い」ときだけ〇にする(「包」「菜」「男」など)。
+     LG: 2番目の字より、これだけ近いこと(「力」と「刀」のような似た字は、差がないので✕のまま)。LGL: 長さのくらべに落ちた字は、もっとはっきり近いこと
+     RN: 理科・社会で、画数のちがう漢字も読む(kread)のは、書いた線がこの数より多いか同じとき(かなとまちがえないように) */
+  const kn = { size: 0, by: {} };
+  const sameN = n => { const ks = Object.keys(DB); if (ks.length !== kn.size) { kn.size = ks.length; kn.by = {}; for (const c of ks) if (/[\u4e00-\u9fff]/.test(c)) (kn.by[DB[c].length] = kn.by[DB[c].length] || []).push(c); } return kn.by[n] || []; };
+  /* 書いた線と同じ画数の漢字に、ch のほかに ずれが lim より小さい字があるか */
+  function rival(strokes, ch, lim) {
+    const D0 = normSet(strokes);
+    return sameN(strokes.length).some(c => c !== ch && pair(D0, kprep(DB[c]).T).mean < lim);
+  }
+  const loose = (strokes, ch, r) => r.mean <= K.LM && r.max <= K.LX && !rival(strokes, ch, r.mean + (r.lenOK ? K.LG : K.LGL));
   /* 書いた線(点の配列の配列)と字 → {shape, order, rate(0 / .8 / 1), detail}
      線の数が1本ちがうときも見る(v=12): 1本少ない → 書いた線のどれかを2本に分けてみる(2本をつなげて書いた)。
      1本多い → となりの2本を1本にしてみる(1本を2回に分けて書いた)。いちばん合う分け方で形を見る。
@@ -346,7 +358,11 @@
     const T0 = DB[ch];
     if (!T0) return { shape: false, order: false, rate: 0, why: 'nodata' };
     const n = strokes.length, need = T0.length;
-    if (n === need) return kanji1(strokes, T0, o);
+    if (n === need) {
+      const r = kanji1(strokes, T0, o);
+      if (!r.shape && !o.mean && loose(strokes, ch, r)) { r.shape = r.loose = true; r.order = r.a.every((j, i) => j === i); r.rate = r.order ? 1 : .8; }
+      return r;
+    }
     if (o.exact || Math.abs(n - need) !== 1) return { shape: false, order: false, rate: 0, why: 'count', n, need };
     let best = null;
     const tryS = S => { const r = kanji1(S, T0, Object.assign({}, o, { mean: K.MEAN1, max: K.MAX1 })); if (!best || r.mean < best.mean) best = r; };
@@ -370,6 +386,37 @@
     if (!best) return { shape: false, order: false, rate: 0, why: 'count', n, need };
     return Object.assign(best, { order: false, rate: best.shape ? .8 : 0, why: 'count1', n, need });
   }
+  /* 2画少ない字(2か所つなげて書いた)。理科・社会の答えを読むときだけ使う(v=31。国語の書き取りでは使わない)
+     1か所めの分け方を、ざっと(足りない線は「なし」として)くらべて、よい4つだけ、もう1か所も分けてみる */
+  function kanji2(strokes, ch) {
+    const T = kprep(DB[ch]).T, B = bbox(strokes.flat()), sz = Math.max(B.w, B.h) || 1, L = [];
+    strokes.forEach((p, i) => {
+      if (p.length < 4) return;
+      const cs = cuts(p, sz), add = x => { const S = strokes.slice(0, i).concat(x, strokes.slice(i + 1)); L.push([S, pair(normSet(S), T).mean]); };
+      for (const a of cs) { add([p.slice(0, a + 1), p.slice(a)]); for (const b of cs) if (a < b) add([p.slice(0, a + 1), p.slice(b)]); }
+    });
+    let best = null;
+    for (const [S] of L.sort((x, y) => x[1] - y[1]).slice(0, 4)) { const r = kanji(S, ch); if (r.mean !== undefined && (!best || r.mean < best.mean)) best = r; }
+    return best || { shape: false };
+  }
+  /* 理科・社会の答えの漢字を読む(候補の漢字のうち、形が合う いちばん近い字)。合う字がなければ null。
+     ひらがなで書いても〇なので、書き取りより ゆるく見る(v=31): 6画以上の字は、1画多い・1〜2画少ない(つなげて書いた)ときも見る。
+     どれも、同じ画数のほかの漢字のほうが近いときは読まない */
+  function kread(strokes, cands) {
+    const n = strokes.length, out = [];
+    for (const c of cands) {
+      if (!/[\u4e00-\u9fff]/.test(c) || !has(c)) continue;
+      const need = DB[c].length, d = need - n;
+      if (d === 0) {
+        const r = kanji(strokes, c, { mean: need >= AIP.KN ? AIP.KM : .1, max: K.MAX });
+        if (r.shape || (need >= AIP.KN && loose(strokes, c, r))) out.push([c, r.mean]);
+      } else if (n >= K.RN && d >= -1 && d <= 2) {
+        const r = d === 2 ? kanji2(strokes, c) : kanji(strokes, c);
+        if (r.shape && !rival(strokes, c, r.mean + K.LGL)) out.push([c, r.mean + .01]);
+      }
+    }
+    return out.sort((x, y) => x[1] - y[1])[0] || null;
+  }
   /* 1本の線を分けるところの候補: 曲がり角(大きく向きが変わるところ。5つまで)。sz: 字の大きさ */
   function cuts(p, sz) {
     const L = plen(p), out = new Set(); let acc = 0; const at = [0];
@@ -389,20 +436,31 @@
     pick.forEach(k => out.add(k));
     return [...out];
   }
-  function kanji1(strokes, T0, o) {
-    const T = normSet(T0.map(toPts));
-    let D = normSet(strokes), a = null, cost = null;
+  /* お手本の下ごしらえ(点の打ちなおし・線の長さ・線の向き)を覚えておく(v=31。全部の漢字とくらべることがあるので、速くするため) */
+  const kcache = new WeakMap();
+  function kprep(T0) {
+    let t = kcache.get(T0);
+    if (!t) { const P = T0.map(toPts); kcache.set(T0, t = { T: normSet(P), TL: P.map(plen), TA: P.map(p => { const q = p[p.length - 1]; return Math.atan2(q[1] - p[0][1], q[0] - p[0][0]); }) }); }
+    return t;
+  }
+  /* 線の組み合わせを決める。D0: normSet した線。線がお手本より少ないときは、足りない分を「なし」の線として数える(v=31。kanji2 で使う) */
+  function pair(D0, T) {
+    const n = D0.length, none = Array.from({ length: T.length - n }, () => T.map(() => .12));
+    let D = D0, a = null, cost = null;
     for (let round = 0; round < 3; round++) {
       cost = D.map(p => T.map(q => sdist(p, q)));
-      a = assign(cost);
-      if (round < 2) D = refit(normSet(strokes), T, a);
+      a = assign(cost.concat(none)).slice(0, n);
+      if (round < 2) D = refit(D0, T, a);
     }
+    return { a, cost, mean: a.reduce((s, j, i) => s + cost[i][j], 0) / n };
+  }
+  function kanji1(strokes, T0, o) {
+    const { T, TL, TA } = kprep(T0), { a, cost } = pair(normSet(strokes), T);
     const c = a.map((j, i) => cost[i][j]), mean = c.reduce((s, x) => s + x, 0) / c.length, max = Math.max(...c);
     /* 長さのくらべ: お手本で はっきり長さがちがう2本は、書いた線でも同じ順(「土」と「士」、「未」と「末」を見分ける) */
     let lenOK = true;
-    const TL = T0.map(s => plen(toPts(s))), DL = strokes.map(plen);
+    const DL = strokes.map(plen);
     /* 向きが近い2本(横と横、縦と縦)だけくらべる(v=13。縦と横の長さは書き方のくせで変わりやすい) */
-    const TA = T0.map(s => { const p = toPts(s), q = p[p.length - 1]; return Math.atan2(q[1] - p[0][1], q[0] - p[0][0]); });
     const par = (x, y) => { let d = Math.abs(TA[x] - TA[y]) % Math.PI; d = Math.min(d, Math.PI - d); return d < Math.PI / 6; };
     for (let i = 0; i < a.length && lenOK; i++) for (let j = 0; j < a.length; j++) {
       const ti = TL[a[i]], tj = TL[a[j]];
@@ -650,5 +708,5 @@
     if (strokes.length === 1 && sz > 5 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < sz * .6 && plen(p) > sz * 2.2) return 2;
     return 1;
   }
-  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, _AIP: AIP, _aiPic: aiPic, _aiRun: aiRun, _aiLog: aiLog, aiReady: () => !!AI, aiOff: () => (AI = null), warm: c => { if (has(c)) tcloud(c); }, read, kanji, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, encM, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
+  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, _AIP: AIP, _aiPic: aiPic, _aiRun: aiRun, _aiLog: aiLog, aiReady: () => !!AI, aiOff: () => (AI = null), warm: c => { if (has(c)) tcloud(c); }, read, kanji, _kread: kread, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, encM, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
 })(typeof window !== 'undefined' ? window : globalThis);
