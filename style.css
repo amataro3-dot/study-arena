@@ -340,13 +340,13 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .tfo{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:6px}
 
 .teamq .timer,.teamr .timer{flex:none}
-.sc{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px}
-.sc>div{position:relative;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.sc .frame,.sl .frame,.mini .frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.sc .in{position:relative;display:flex;align-items:center;gap:1px}.sc .in .st{width:20px;height:20px}
-.sc .in span{position:relative;opacity:.45}.sc .in span.dn{opacity:1}
-.sc .L,.teame .L{font:700 21px/1 "Caveat",cursive;margin-right:4px;color:var(--sub)}
-.sc .s2{position:relative;font-size:10.5px;color:var(--sub)}.sc .s2 b{font:700 21px/1 "Caveat",cursive;color:var(--ink)}
+.teamq .sc{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px}
+.teamq .sc>div{position:relative;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.teamq .sc .frame,.sl .frame,.mini .frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.teamq .sc .in{position:relative;display:flex;align-items:center;gap:1px}.teamq .sc .in .st{width:20px;height:20px}
+.teamq .sc .in span{position:relative;opacity:.45}.teamq .sc .in span.dn{opacity:1}
+.teamq .sc .L,.teame .L{font:700 21px/1 "Caveat",cursive;margin-right:4px;color:var(--sub)}
+.teamq .sc .s2{position:relative;font-size:10.5px;color:var(--sub)}.teamq .sc .s2 b{font:700 21px/1 "Caveat",cursive;color:var(--ink)}
 .teamq .q{min-height:0;margin-top:9px}.teamq .q p{word-break:keep-all;overflow-wrap:anywhere;margin-top:4px;line-height:1.55}
 .teamq .q p.math{margin-top:6px;word-break:normal}
 .sl{display:flex;justify-content:center;gap:10px;margin-top:10px}
@@ -373,14 +373,14 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .stage .rv,.stage .rs{position:absolute;left:0;right:0;top:0}
 .intro{position:absolute;left:0;right:0;top:60px;text-align:center;font-size:36px;z-index:2}
 .intro span{display:inline-block;padding:6px 22px;background:#ffe680;box-shadow:0 3px 6px #0002;white-space:nowrap}
-.who{position:relative;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.teamr .who{position:relative;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 .teamr .rv .who small{font-size:13px;color:var(--sub);margin-bottom:3px}
 .teamr .rv .who div{display:flex;align-items:center;gap:6px;font-size:clamp(18px,6.6vw,26px);white-space:nowrap}.teamr .rv .who div .st{width:36px;height:36px}
-.big{position:relative;width:256px;height:256px;margin:14px auto 0}
-.big .pp{position:absolute;inset:0;display:block;width:auto;background:#fffef8;box-shadow:0 2px 7px #0003}
-.big .pp:before{content:"";position:absolute;left:38%;top:-9px;width:66px;height:18px;background:#e6d6a8cc;transform:rotate(-3deg)}
-.big .g{position:absolute;inset:6px;display:flex;align-items:center;justify-content:center}.big .g .blank{font-size:34px}
-.big .bz{position:absolute;left:-34px;top:-34px;width:324px;height:324px}
+.teamr .big{position:relative;width:256px;height:256px;margin:14px auto 0}
+.teamr .big .pp{position:absolute;inset:0;display:block;width:auto;background:#fffef8;box-shadow:0 2px 7px #0003}
+.teamr .big .pp:before{content:"";position:absolute;left:38%;top:-9px;width:66px;height:18px;background:#e6d6a8cc;transform:rotate(-3deg)}
+.teamr .big .g{position:absolute;inset:6px;display:flex;align-items:center;justify-content:center}.teamr .big .g .blank{font-size:34px}
+.teamr .big .bz{position:absolute;left:-34px;top:-34px;width:324px;height:324px}
 .mini{display:grid;gap:8px;margin-top:28px}
 .mini>div{position:relative;height:88px;display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:6px;font-size:12px;min-width:0}
 .mini .h{position:relative;display:flex;align-items:center;gap:1px;height:22px;max-width:100%;overflow:hidden;white-space:nowrap}.mini .h .st{width:19px;height:19px}.mini .h b{font:700 21px/1 "Caveat",cursive;margin-right:4px}
