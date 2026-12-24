@@ -1,5 +1,5 @@
 /* ===== Study Arena: ダブルスと「4人でチャレンジ」(v=26。2026-12-23 決定) =====
-   ダブルス: 2人1組。答えは必ず2文字で、1人が1文字ずつ書く。全部のペアが同じ問題を1問ずつ。1問30秒・10問。2文字そろって10点。
+   ダブルス: 2人1組。答えは必ず2文字で、1人が1文字ずつ書く。全部のペアが同じ問題を1問ずつ。1問30秒・10問。2文字そろって10点、片方だけ合っていたら5点(v=30〜)。
              追いつけなくなったらコールド。1組だけでも遊べる(そのときコールドはなし)
    4人でチャレンジ: 4文字の言葉を1人1文字ずつ。1問1分・10問。正解10点、合っていたのが1人だけなら +10点
    問題は questions2.js(SAQ2)。game.js より先に読む(game.js の中のものは、呼ばれたときに使う)。
@@ -13,7 +13,7 @@
           cur: {i: 問題の番号, ph: 'q'(答える)|'r'(発表)|'end'(おわり), at: 始まった時刻, sc: [この問題の前までの点], ok: [1文字ずつの〇✕], pt: [この問題の点], w: 大きく出す正解の番号, h: [問題ごとの点], cold: 1}}
    次へ進めるのは管理者(管理者のスマホが止まっているときは、5秒おくれてほかの人が進める)。cur はトランザクションで書きかえるので、2回進まない */
 const TEAM = {
-  NQ: 10, DUR: { dbl: 30000, quad: 60000 }, LEAD: 3000, LATE: 2500,
+  NQ: 10, HALF: 5, DUR: { dbl: 30000, quad: 60000 }, LEAD: 3000, LATE: 2500,
   /* 発表の時間(ms): はじめの「答えの発表！」/ 1文字 / 全部出たあと / 正解の画面 */
   IN: 1000, ONE: 1500, GAP: 700, RES: 5550,
 };
@@ -138,9 +138,9 @@ function teamScore(tm, i) {
   if (tm.kind === 'quad') { const n = ok.filter(Boolean).length; S.forEach((s, k) => { if (ok[k]) pt[s.g] = n === 1 ? 20 : 10; }); return { ok, pt, w }; }
   tm.un.forEach((_, g) => {
     const v = [0, 1].map(p => { const a = A[S[g * 2 + p].u]; return a && a.v != null ? String(a.v) : ''; });
-    /* 分数は、大きさが同じなら2人とも〇 */
-    if (q.k === 'frac' && /^\d$/.test(v[0]) && /^\d$/.test(v[1])) { const f = SAMath.sameFrac(v, [...q.a]); ok[g * 2] = ok[g * 2 + 1] = f ? 1 : 0; }
-    if (ok[g * 2] && ok[g * 2 + 1]) pt[g] = 10;
+    /* 分数は、大きさが同じなら2人とも〇。ちがうときは、数字が正解と同じ人だけ〇 */
+    if (q.k === 'frac' && /^\d$/.test(v[0]) && /^\d$/.test(v[1])) { if (SAMath.sameFrac(v, [...q.a])) ok[g * 2] = ok[g * 2 + 1] = 1; }
+    pt[g] = ok[g * 2] && ok[g * 2 + 1] ? 10 : ok[g * 2] || ok[g * 2 + 1] ? TEAM.HALF : 0;   /* 片方だけでも5点(v=30〜) */
   });
   return { ok, pt, w };
 }
@@ -316,8 +316,8 @@ function drawTeamR(tm, c) {
 <div class="rv"><div class="who"></div><div class="big"><div class="pp"></div><svg class="bz" viewBox="-162 -162 324 324"><g stroke="${PP.RED}" stroke-width="3" stroke-linecap="round">${z}</g></svg><div class="g"></div></div>
 <div class="mini ${quad ? 'q1' : ''}" style="grid-template-columns:repeat(4,1fr)">${U.map((x, k) => `<div>${PP.rectSvg('#9aa6bd', 1.3, '#fff', '', 'mi' + k)}<div class="h">${quad ? tseal(tm, x.u) + tname(tm, x.u) : `<b>${PAIR[k]}</b>` + [0, 1].map(p => tseal(tm, S[at(k, p)].u)).join('')}</div><div class="cs">${(quad ? [0] : [0, 1]).map(p => `${sep(p)}<div class="c"><span>?</span><i>${teamGlyph(A[S[at(k, p)].u])}</i></div>`).join('')}</div></div>`).join('')}</div></div>
 <div class="rs"><div class="cor2"><span>${T('正解')}</span><b>${teamAnswer(q, c.w || 0)}</b></div><div class="cards2">${U.map((x, k) => {
-    const g = x.g, us = quad ? [x.u] : [0, 1].map(p => S[at(k, p)].u), ok = c.pt[g] > 0;
-    return `<div class="cd2" style="transform:rotate(${[-.8, .7, .6, -.7][k % 4]}deg)"><div class="w">${quad ? '' : `<b>${PAIR[k]}</b>`}${us.map(u => tseal(tm, u) + tname(tm, u)).join('')}</div><div class="hh ${quad ? 'one' : ''}">${us.map((u, p) => `${sep(p)}<i>${teamGlyph(A[u])}${A[u] && A[u].ink && A[u].v ? `<small>${esc(A[u].v)}</small>` : ''}</i>`).join('')}<span class="mkw">${ok ? PP.maru('to' + k) : PP.batsu('tx' + k)}</span></div><div class="pt"><em>${c.pt[g] ? '+' + c.pt[g] : ''}</em><span><b class="s">${n0[g]}</b> ${T('点')}</span></div>${quad && c.pt[g] === 20 ? `<div class="bn">${T('1人だけ正解！ボーナス')}</div>` : ''}</div>`;
+    const g = x.g, us = quad ? [x.u] : [0, 1].map(p => S[at(k, p)].u), ok = c.pt[g] > 0, half = !quad && ok && c.pt[g] < 10;
+    return `<div class="cd2" style="transform:rotate(${[-.8, .7, .6, -.7][k % 4]}deg)"><div class="w">${quad ? '' : `<b>${PAIR[k]}</b>`}${us.map(u => tseal(tm, u) + tname(tm, u)).join('')}</div><div class="hh ${quad ? 'one' : ''}">${us.map((u, p) => `${sep(p)}<i>${teamGlyph(A[u])}${A[u] && A[u].ink && A[u].v ? `<small>${esc(A[u].v)}</small>` : ''}</i>`).join('')}<span class="mkw">${half ? PP.sankaku('th' + k) : ok ? PP.maru('to' + k) : PP.batsu('tx' + k)}</span></div><div class="pt"><em>${c.pt[g] ? '+' + c.pt[g] : ''}</em><span><b class="s">${n0[g]}</b> ${T('点')}</span></div>${quad && c.pt[g] === 20 ? `<div class="bn">${T('1人だけ正解！ボーナス')}</div>` : ''}</div>`;
   }).join('')}</div><div class="nx">&nbsp;</div></div></div></div>`;
   const $1 = s => app.querySelector(s), it = $1('.intro'), rvE = $1('.rv'), rs = $1('.rs'), wh = $1('.who'), bg = $1('.big'), gl = $1('.g'), bz = $1('.bz'), co = $1('.cor2'), ca = $1('.cards2'), nx = $1('.nx'), bn = $1('.bn');
   const cs = [...app.querySelectorAll('.mini .c')], mk = [...app.querySelectorAll('.mkw')], em = [...app.querySelectorAll('.pt em')], sE = [...app.querySelectorAll('.pt .s')];
@@ -375,7 +375,7 @@ function drawTeamEnd(tm, c) {
   const word = solo1 ? T('おつかれさま！') : win.length > 1 ? T('引き分け！') : c.cold ? T('コールド勝ち！') : T('優勝！');
   app.innerHTML = `<div class="standings fin teame"><div class="hd"><div class="ttl">${tmTitle(tm)}</div>${logo(false)}</div>
 <div class="win">${PP.hanamaru(48, PP.RED, 2.4)}<div class="stps n${Math.min(win.length, 4)}">${win.flatMap(r => r.us).map(u => tseal(tm, u)).join('')}</div><div class="wn">${win.map(r => (quad ? '' : `<b>${PAIR[r.g]}</b>`) + r.us.map(u => tname(tm, u)).join('・')).join(' / ')}</div><div class="wp"><b>${win[0].sc}</b>${T('点')}</div><div class="tag win2">${word}</div></div>${solo1 ? '' : PP.confetti()}
-<div class="memo rank">${rows.map(r => `<div class="r"><span class="rk">${r.rk === 1 && !solo1 ? PP.ring(PP.RED, 'tk' + r.g, 2) : ''}${solo1 ? '' : r.rk}</span>${quad ? '' : `<b class="L">${PAIR[r.g]}</b>`}<span class="nm">${lab(r)}</span><span class="sc">${r.sc}</span></div><div class="r mk1">${h.map((p, i) => p[r.g] > 0 ? PP.maruS('e' + r.g + i) : PP.batsuS('f' + r.g + i)).join('')}</div>`).join('')}</div>
+<div class="memo rank">${rows.map(r => `<div class="r"><span class="rk">${r.rk === 1 && !solo1 ? PP.ring(PP.RED, 'tk' + r.g, 2) : ''}${solo1 ? '' : r.rk}</span>${quad ? '' : `<b class="L">${PAIR[r.g]}</b>`}<span class="nm">${lab(r)}</span><span class="sc">${r.sc}</span></div><div class="r mk1">${h.map((p, i) => !quad && p[r.g] > 0 && p[r.g] < 10 ? PP.sankakuS('g' + r.g + i) : p[r.g] > 0 ? PP.maruS('e' + r.g + i) : PP.batsuS('f' + r.g + i)).join('')}</div>`).join('')}</div>
 <div class="note">${c.cold ? T('{n}問目で、2位が追いつけなくなったので、コールドです。', { n: c.i + 1 }) : solo1 ? '' : T('同じ点なら引き分けです。')}</div>
 <div class="btns">${host ? `<button class="btn main wide" id="go"><span>${T('ロビーにもどる')}</span></button>` : `<div class="wait">${T('管理者が「ロビーにもどる」を押すのを待っています')}</div>`}</div>${teamWrote(tm) ? inkSendBtn(sent()) : ''}<div class="bot"><button class="btn xs" id="lv"><span>${T('ルームを出る')}</span></button></div><div class="toast" id="toast"></div></div>`;
   $('lv').onclick = leave;

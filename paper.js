@@ -91,6 +91,9 @@ const PP = (() => {
   const maru = (key = 'mo', s = 2.6) => `<svg class="mk" viewBox="0 0 140 74" preserveAspectRatio="none" aria-hidden="true">${ringPath(140, 74, RED, s, key)}</svg>`;
   const batsu = (key = 'mx', s = 3) => { sd(key); return `<svg class="mk" viewBox="0 0 140 74" preserveAspectRatio="none" aria-hidden="true">${line(30, 8, 110, 66, RED, s, 1, true) + line(110, 6, 32, 68, RED, s, 1, true)}</svg>`; };
   /* 小さい ○ ✕(結果の画面の1問ずつ) */
+  /* 片方だけ合っていたときの △(ダブルス。v=30〜) */
+  const sankaku = (key = 'mt', s = 2.8) => { sd(key); return `<svg class="mk" viewBox="0 0 140 74" preserveAspectRatio="none" aria-hidden="true">${line(70, 3, 20, 69, RED, s, 1, true) + line(20, 69, 121, 68, RED, s, 1, true) + line(121, 68, 70, 3, RED, s, 1, true)}</svg>`; };
+  const sankakuS = key => { sd(key); return `<svg class="ms" viewBox="0 0 22 22" aria-hidden="true">${line(11, 3, 3, 18.5, RED, 2, .6) + line(3, 18.5, 19, 18.5, RED, 2, .6) + line(19, 18.5, 11, 3, RED, 2, .6)}</svg>`; };
   const maruS = key => `<svg class="ms" viewBox="0 0 22 22" aria-hidden="true">${ringPath(22, 22, RED, 2.2, key)}</svg>`;
   const batsuS = key => { sd(key); return `<svg class="ms" viewBox="0 0 22 22" aria-hidden="true">${line(4, 4, 18, 18, GRAY, 2.2, .8) + line(18, 4, 4, 18, GRAY, 2.2, .8)}</svg>`; };
   /* 二重線(点数の下) */
@@ -103,5 +106,5 @@ const PP = (() => {
     return `<svg class="dd" viewBox="0 0 70 56" aria-hidden="true">${s}<text x="38" y="22" font-size="15" fill="${RED}" font-family="Caveat" font-weight="700" transform="rotate(-8 38 22)">100</text><g transform="translate(47,40)">${h}</g></svg>`;
   }
 
-  return { hanamaru, maru, batsu, maruS, batsuS, dline, INK, RED, MAIN, GRAY, COLORS, sd, line, ring, ringPath, rectSvg, uline, strike, circ, seal, initial, hana, hanaSmall, crown, crownBig, check, pencil, doodle, confetti, redline, marker, tint, hash };
+  return { hanamaru, maru, batsu, sankaku, maruS, batsuS, sankakuS, dline, INK, RED, MAIN, GRAY, COLORS, sd, line, ring, ringPath, rectSvg, uline, strike, circ, seal, initial, hana, hanaSmall, crown, crownBig, check, pencil, doodle, confetti, redline, marker, tint, hash };
 })();

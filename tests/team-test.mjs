@@ -20,7 +20,10 @@ for (const [kind, lv, s] of pools) {
 /* 点の計算 */
 const tm = (kind, k, a, ans, un) => ({ kind, qs: [{ k, a }], un, od: [kind === 'quad' ? [2, 0, 1, 3] : [0, 1]], ans: { q0: ans } }), o = (v, ok) => ({ v, ok }), eq = (x, y, t) => { if (JSON.stringify(x) !== JSON.stringify(y)) ng(t, x, y); };
 const D = [['a', 'b'], ['c', 'd']], Q4 = ['a', 'b', 'c', 'd'];
-eq(teamScore(tm('dbl', 'kanji', '地球', { a: o('', 1), b: o('', 1), c: o('', 1), d: o('', 0) }, D), 0).pt, [10, 0], 'そろって10点');
+eq(teamScore(tm('dbl', 'kanji', '地球', { a: o('', 1), b: o('', 1), c: o('', 1), d: o('', 0) }, D), 0).pt, [10, 5], 'そろって10点・片方だけ5点');
+eq(teamScore(tm('dbl', 'kanji', '地球', { b: o('', 1), c: o('', 0), d: o('', 0) }, D), 0).pt, [5, 0], '相方が白紙でも5点・両方✕は0点');
+eq(teamScore(tm('dbl', 'frac', '12', { a: o('1', 1), b: o('3', 0), c: o('3', 0), d: o('4', 0) }, D), 0).pt, [5, 0], '分数 片方だけ');
+eq(teamScore(tm('dbl', 'd2', '38', { a: o('3', 1), b: o('7', 0), c: o('3', 1), d: o('8', 1) }, D), 0).pt, [5, 10], '2けた 片方だけ');
 eq(teamScore(tm('dbl', 'frac', '12', { a: o('2', 0), b: o('4', 0), d: o('1', 0), c: o('1', 0) }, D), 0).pt, [10, 0], '分数 2/4');
 eq(teamScore(tm('dbl', 'kanji', '地球', {}, D), 0).pt, [0, 0], '白紙');
 eq(teamScore(tm('quad', 'kanji', '一期一会', { a: o('', 1), b: o('', 0) }, Q4), 0).pt, [20, 0, 0, 0], '1人だけ'); eq(teamScore(tm('quad', 'kanji', '一期一会', { a: o('', 1), d: o('', 1) }, Q4), 0).pt, [10, 0, 0, 10], '2人');
@@ -31,8 +34,8 @@ eq(wr4('おにぎり'), { ok: [1, 1, 1, 1], pt: [10, 10, 10, 10], w: 0 }, 'お�
 eq(wr4('おにすび'), { ok: [1, 0, 1, 1], pt: [10, 0, 10, 10], w: 1 }, 'おにすび'); eq(wr4('おにすり'), { ok: [1, 1, 0, 1], pt: [10, 10, 0, 10], w: 0 }, 'おにすり');
 eq(wr4('おにすの'), { ok: [1, 1, 0, 0], pt: [10, 10, 0, 0], w: 0 }, '2つずつなら先のほう'); eq(wr4('ののすの'), { ok: [0, 0, 1, 0], pt: [0, 0, 20, 0], w: 1 }, '1人だけ(2つ目の正解)');
 const wr2 = (q, ...ws) => { const t = { kind: 'dbl', qs: [q], un: D, od: [[0, 0]], ans: { q0: {} } }; ws.forEach((s, g) => [...s].forEach((c, p) => t.ans.q0[D[g][p]] = o(c, okBits(q, p, x => x === c)))); return teamScore(t, 0); };
-eq(wr2(IS, '医師', '医者'), { ok: [1, 1, 1, 1], pt: [10, 10], w: 1 }, '医師と医者'); eq(wr2(IS, '医人', '医師').pt, [0, 10], '医人は✕');
-const SK = { k: 'kanji', a: '直喩', b: ['明暗'] }; eq(wr2(SK, '直暗', '明喩').pt, [0, 0], 'まざったら✕'); eq(wr2(SK, '明暗', '直喩').pt, [10, 10], 'ペアごとに別の正解');
+eq(wr2(IS, '医師', '医者'), { ok: [1, 1, 1, 1], pt: [10, 10], w: 1 }, '医師と医者'); eq(wr2(IS, '医人', '医師').pt, [5, 10], '医人は片方だけ');
+const SK = { k: 'kanji', a: '直喩', b: ['明暗'] }; eq(wr2(SK, '直暗', '明喩').pt, [5, 5], 'まざったら片方だけ'); eq(wr2(SK, '明暗', '直喩').pt, [10, 10], 'ペアごとに別の正解');
 const Z = { kind: 'dbl', qs: Array(10) }; eq([teamCold(Z, [70, 30], 5), teamCold(Z, [70, 20], 5), teamCold(Z, [80, 30], 9), teamCold(Z, [60], 5), teamCold({ kind: 'quad', qs: Array(10) }, [90, 0, 0, 0], 8)], [false, true, false, false, false], 'コールド');
 let m = 0; for (let s = 1; s < 3000; s++) { const q = SAQ2.mathPair(10, s * 7919); if (q.length !== 10) ng('算数の数'); for (const x of q) { m++; const e = x.t.replace(/<span class="fr"><i>(\d+)<\/i><i>(\d+)<\/i><\/span>/g, '($1/$2)').replace('＝', '').replace(/＋/g, '+').replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/'), v = eval(e), a = x.k === 'frac' ? x.a[0] / x.a[1] : x.k === 'dot' ? +(x.a[0] + '.' + x.a[1]) : +x.a; if (Math.abs(v - a) > 1e-9 || x.a.length !== 2) ng('算数', x); } }
 console.log('問題', n, '正解が2つ以上', two, '算数', m, 'NG', bad);
