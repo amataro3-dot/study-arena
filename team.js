@@ -90,14 +90,24 @@ ${host ? `<button id="st" class="btn main wide" ${rd.length ? '' : 'disabled'}><
 /* ===== 問題を選んで始める(管理者) ===== */
 /* 最近出た問題は後回し(くじ引き → 前に出た順)。同じ答えは1回だけ */
 function teamPick(list, n, used) {
-  const seen = seenAll(), old = seen[seenKey(list[0].id)], m = Math.floor(list.length * SEEN_R), at = new Map((Array.isArray(old) && m ? old.slice(-m) : []).map((id, i) => [id, i + 1])), out = [];
+  const seen = seenAll(), at = new Map(), out = [], by = {};
+  /* 番号の種類(「d-k-koku」など)ごとに、その6割までの最近の問題を後回しにする */
+  list.forEach(q => (by[seenKey(q.id)] ||= new Set()).add(q.id));
+  for (const k in by) { const m = Math.floor(by[k].size * SEEN_R); if (m && Array.isArray(seen[k])) seen[k].filter(id => by[k].has(id)).slice(-m).forEach((id, i) => at.set(id, i + 1)); }
   for (const q of shuffle(list).sort((x, y) => (at.get(x.id) || 0) - (at.get(y.id) || 0))) { if (out.length >= n) break; const as = ansAll(q); if (as.some(a => used.has(a))) continue; as.forEach(a => used.add(a)); out.push(q); }
   return out;
 }
+/* ことわざを まぜる(v=33): n 問のうち約3割(10問なら3問、2〜4問なら1問) */
+const KOTO_R = .3;
+function withKoto(kind, lv, list, n, used) {
+  const is = q => q.t.startsWith('ことわざ');   /* 前から国語に入っていることわざも、ことわざのほうで数える */
+  const k = teamPick(SAQ2.koto(kind, lv).concat(list.filter(is)), Math.round(n * KOTO_R), used);
+  return shuffle(k.concat(teamPick(list.filter(q => !is(q)), n - k.length, used)));
+}
 function teamQs(kind, lv, ts) {
   const N = TEAM.NQ, used = new Set();
-  if (kind === 'quad') return teamPick(SAQ2.pool('quad', lv), N, used);
-  const one = (s, n) => s === 'san' ? SAQ2.mathPair(n, Math.floor(Math.random() * 1e9)) : teamPick(SAQ2.pool('dbl', lv, s), n, used);
+  if (kind === 'quad') return withKoto('quad', lv, SAQ2.pool('quad', lv), N, used);
+  const one = (s, n) => s === 'san' ? SAQ2.mathPair(n, Math.floor(Math.random() * 1e9)) : s === 'koku' ? withKoto('dbl', lv, SAQ2.pool('dbl', lv, s), n, used) : teamPick(SAQ2.pool('dbl', lv, s), n, used);
   if (ts !== 'mix') return one(ts, N);
   const subs = shuffle(SAQ2.subjects(lv));
   return shuffle(subs.flatMap((s, i) => one(s, Math.floor(N / subs.length) + (i < N % subs.length ? 1 : 0))));

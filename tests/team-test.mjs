@@ -5,9 +5,9 @@ for (const f of ['ink.js', 'data/base.js', ...[1, 2, 3, 4, 5, 6].map(g => `data/
 const el = new Set(Object.keys(Ink._DB)); run('data/kanji7.js'); for (const f of ['math.js', 'questions2.js', 'team.js']) run(f);
 let bad = 0, n = 0, two = 0; const ng = (...a) => { bad++; console.log('NG', ...a); };
 const SMALL = 'ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ', ids = new Set(), pts = s => { const p = []; for (let i = 0; i < s.length; i += 2) p.push([s[i], s[i + 1]]); return p; };
-const pools = [['quad', 'k', ''], ['quad', 'a', '']]; for (const lv of ['k', 'a']) for (const s of ['koku', 'ri', 'sha']) pools.push(['dbl', lv, s]);
+const pools = [['quad', 'k', ''], ['quad', 'a', '']]; for (const lv of ['k', 'a']) for (const s of ['koku', 'ri', 'sha']) pools.push(['dbl', lv, s]); for (const k of ['dbl', 'quad']) for (const lv of ['k', 'a']) pools.push([k, lv, 'koto']);
 for (const [kind, lv, s] of pools) {
-  const L = SAQ2.pool(kind, lv, s), T = new Set(), A = {}; console.log(kind, lv, s, L.length);
+  const L = s === 'koto' ? SAQ2.koto(kind, lv) : SAQ2.pool(kind, lv, s), T = new Set(), A = {}; console.log(kind, lv, s, L.length);
   for (const q of L) {
     n++; if (ids.has(q.id)) ng('id', q.id); ids.add(q.id); if (T.has(q.t)) ng('同じ問題', q.t); T.add(q.t); (A[q.a] ||= []).push(q.t);
     const as = ansAll(q); if (as.length > 1) two++; if (new Set(as).size !== as.length) ng('同じ正解', q);
