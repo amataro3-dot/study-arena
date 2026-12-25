@@ -339,18 +339,24 @@
   /* v=17: 0.10 → 0.105(「内」「女」が、合っているのに ぎりぎり✕になったため。2026-12-22) */
   /* v=18: 0.105 → 0.11(「恩」「式」が ぎりぎり✕)。DOT: お手本で この長さより短い線(点など。1マスは 109)は、長さをくらべない(「結」「空」の点が長めで✕になったため。2026-12-22) */
   /* v=19: TOL: 長さのくらべは、長いはずの線が 短いはずの線の 9割より短いときだけ✕(「気」「集」「細」が、同じくらいの長さで✕になったため。2026-12-23) */
-  const K = { MEAN: .11, MAX: .20, DOT: 40, TOL: .9, LEN: 1.5, MEAN1: .085, MAX1: .17, GAP: .12, LM: .135, LX: .27, LG: .01, LGL: .02, RN: 6 };
+  const K = { MEAN: .11, MAX: .20, DOT: 40, TOL: .9, LEN: 1.5, MEAN1: .085, MAX1: .17, GAP: .12, LM: .135, LX: .27, LG: .01, LGL: .02, RO: .02, RN: 6 };
   /* v=31: ラインをこえても、LM・LX までなら「同じ画数の漢字を全部くらべて、答えの字がいちばん近い」ときだけ〇にする(「包」「菜」「男」など)。
      LG: 2番目の字より、これだけ近いこと(「力」と「刀」のような似た字は、差がないので✕のまま)。LGL: 長さのくらべに落ちた字は、もっとはっきり近いこと
+     RO: 答えの字の書き順どおりに書けていて、くらべる字の書き順とは合わないとき、差がこれだけなら その字は無視する(「石」が「本」にじゃまされて✕にならないように。v=38)
      RN: 理科・社会で、画数のちがう漢字も読む(kread)のは、書いた線がこの数より多いか同じとき(かなとまちがえないように) */
   const kn = { size: 0, by: {} };
   const sameN = n => { const ks = Object.keys(DB); if (ks.length !== kn.size) { kn.size = ks.length; kn.by = {}; for (const c of ks) if (/[\u4e00-\u9fff]/.test(c) && !EX.has(c)) (kn.by[DB[c].length] = kn.by[DB[c].length] || []).push(c); } return kn.by[n] || []; };
   /* 書いた線と同じ画数の漢字に、ch のほかに ずれが lim より小さい字があるか */
-  function rival(strokes, ch, lim) {
+  const inOrder = a => a.every((j, i) => j === i);
+  function rival(strokes, ch, lim, ord) {
     const D0 = normSet(strokes);
-    return sameN(strokes.length).some(c => c !== ch && pair(D0, kprep(DB[c]).T).mean < lim);
+    return sameN(strokes.length).some(c => {
+      if (c === ch) return false;
+      const q = pair(D0, kprep(DB[c]).T);
+      return q.mean < lim && !(ord && q.mean >= lim - K.RO && !inOrder(q.a));
+    });
   }
-  const loose = (strokes, ch, r) => r.mean <= K.LM && r.max <= K.LX && !rival(strokes, ch, r.mean + (r.lenOK ? K.LG : K.LGL));
+  const loose = (strokes, ch, r) => r.mean <= K.LM && r.max <= K.LX && !rival(strokes, ch, r.mean + (r.lenOK ? K.LG : K.LGL), r.lenOK && inOrder(r.a));
   /* 書いた線(点の配列の配列)と字 → {shape, order, rate(0 / .8 / 1), detail}
      線の数が1本ちがうときも見る(v=12): 1本少ない → 書いた線のどれかを2本に分けてみる(2本をつなげて書いた)。
      1本多い → となりの2本を1本にしてみる(1本を2回に分けて書いた)。いちばん合う分け方で形を見る。
