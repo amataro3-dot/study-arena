@@ -103,7 +103,11 @@ function correct(q, v) {
 }
 /* 正解の見せ方: 「根(ね)」「7/12」「19 あまり 1」 */
 function answerText(q) {
-  if (q.k === 'bunsu') return `<span class="fr"><i>${esc(q.a[0][0])}</i><i>${esc(q.a[0][1])}</i></span>`;
+  if (q.k === 'bunsu') {
+    /* 約分しなくても〇だけど、約分できるときは、約分した形も見せる(v=35) */
+    const fr = ([n, d]) => +d === 1 ? esc(n) : `<span class="fr"><i>${esc(n)}</i><i>${esc(d)}</i></span>`, r = SAMath.reduce(q.a[0]);
+    return fr(q.a[0]) + (r ? `<span class="yb">${T('約分すると')} ${fr(r)}</span>` : '');
+  }
   if (q.k === 'amari') return T('{q} あまり {r}', { q: esc(q.a[0][0]), r: esc(q.a[0][1]) });
   if (q.d) return esc(q.d);
   return esc(q.a[0]);

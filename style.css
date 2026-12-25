@@ -410,3 +410,21 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .teame .win .wp{top:208px}.teame .win{height:246px}
 .teame .rank{margin-top:6px}.teame .nm i{font-style:normal;color:var(--sub);margin:0 5px}
 .teame .mk1{gap:3px;padding-left:28px}.teame .mk1 .ms{display:block;width:19px;height:19px}
+
+/* 片方だけ合っていたとき(△)の、1文字ずつの〇✕(v=35) */
+.teamr .cd2 .m1{position:absolute;left:-9px;top:-13px;width:24px;height:24px;z-index:2}.teamr .cd2 .hh>i:last-of-type .m1{left:auto;right:-9px}.teamr .cd2 .m1 .ms{display:block;width:24px;height:24px}
+/* 約分した形 */
+.cor .yb{font-size:13px;margin-left:12px}.cor .yb .fr{font-size:19px}
+/* ダブルス・4人でチャレンジの答え合わせ(v=35) */
+.teamv .q3{display:flex;align-items:baseline}.teamv .q3 p{margin:0;word-break:keep-all;overflow-wrap:anywhere}.teamv .q3 p.math{font-size:24px}
+.teamv .cor{min-height:62px}.teamv .mdw{margin-bottom:14px}.teamv .cor b{font-size:26px;letter-spacing:2px}.teamv .cor b small{display:block;font-size:12px;letter-spacing:0;margin-top:3px}
+.cd3{position:relative;background:#fffef8;box-shadow:0 1px 3px #0002;padding:5px 7px 9px;min-width:0}
+.cd3 .w3{display:flex;align-items:center;gap:6px;height:26px;font-size:12px;color:var(--sub)}.cd3 .w3 b{font:700 25px/1 "Caveat",cursive;color:var(--ink)}.cd3 .w3 .ms{width:20px;height:20px}
+.cd3 .w3 .pt{margin-left:auto;font:700 23px/1 "Caveat",cursive;color:var(--me)}
+.cd3 .two3{display:flex;align-items:center;justify-content:center;gap:6px}
+.cd3 .ch1{flex:1;min-width:0}
+.cd3 .n1{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;font-size:11.5px;white-space:nowrap;overflow:hidden}.cd3 .n1 .st{width:18px;height:18px;flex:none}.cd3 .n1>span{overflow:hidden;text-overflow:ellipsis}
+.cd3 .g1{position:relative;height:72px;display:flex;align-items:center;justify-content:center}.cd3 .g1 .hwg{width:56px;height:56px}
+.cd3 .g1 .mk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.cd3 .g1 small{position:absolute;right:0;bottom:-7px;font-size:10px;color:#9aa6bd}
+.cd3 .g1 .blank{font-size:11px;white-space:nowrap}.cd3 .dt{align-self:center;margin:22px -4px 0}
+.cards.one .cd3{width:72%}

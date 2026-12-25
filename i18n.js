@@ -129,6 +129,7 @@ const I18N = {
   '{t}で提出': ['Submitted at {t}', '{t}에 제출'],
   'この回は見学です': ['You watched this round', '이번 회는 견학이에요'],
   '答え合わせ': ['Check answers', '채점 보기'],
+  '約分すると': ['Reduced:', '약분하면'],
   'もう一度': ['Again', '한 번 더'],
   '学年と教科を選ぶ': ['Choose grade & subject', '학년과 과목 고르기'],
   '順位': ['Rank', '순위'],

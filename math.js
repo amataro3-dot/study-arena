@@ -70,5 +70,7 @@
   /* 分数の答えが合っているか(大きさが同じならよい。0 や 分母 0 はだめ) */
   const sameFrac = (x, y) => +x[1] > 0 && +y[1] > 0 && +x[0] * +y[1] === +y[0] * +x[1];
 
-  G.SAMath = { make, sameFrac, rng };
+  /* 約分した分数 [分子, 分母]。もう約分できないときは null */
+  const reduce = x => { let a = +x[0], b = +x[1]; while (b) [a, b] = [b, a % b]; return a > 1 ? [+x[0] / a, +x[1] / a] : null; };
+  G.SAMath = { make, sameFrac, reduce, rng };
 })(typeof window !== 'undefined' ? window : globalThis);
