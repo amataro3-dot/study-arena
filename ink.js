@@ -538,7 +538,7 @@
      返す: 左から順に [{ch, d, idx(線の番号), x0, x1}]
      やり方: ①横に重なる線をまとめて「かたまり」にする ②となりどうしのかたまりを 1〜4 個合わせて1字にする分け方を
      全部ためし(動的計画法)、読んだ字の近さの合計がいちばん小さい分け方を選ぶ(「い」「け」「に」や「゛」もこれで1字になる) */
-  const SEG = { ASP: .4, ASPT: .45, MUL: .7, LAM: 0, WIDE: 1.55, GAP: 1, TINY: .2, MAXK: 4, OFF: .06, EN: .05, BAR: .4, BARY: .45 };   /* BAR: 横長の「ー」は、字の大きさのこの割合より長ければ、お手本より短くても ななめでもよい(短いのは「ン」の点かもしれない。v=25) */
+  const SEG = { ASP: .4, ASPT: .45, MUL: .7, KMUL: .2, KN: 4, LAM: 0, WIDE: 1.55, GAP: 1, TINY: .2, MAXK: 4, OFF: .06, EN: .05, BAR: .4, BARY: .45 };   /* BAR: 横長の「ー」は、字の大きさのこの割合より長ければ、お手本より短くても ななめでもよい(短いのは「ン」の点かもしれない。v=25) */
   const acache = {};
   const aspect = c => acache[c] || (acache[c] = (() => { const b = bbox(DB[c].map(toPts).flat()); return Math.max(b.w, 13) / Math.max(b.h, 13); })());
   function segment(strokes, readFn, o = {}) {
@@ -592,8 +592,9 @@
       }
       /* EN: 英語で、はなれた線を合わせて大文字に見えるときは、合わせにくくする(「bl」を「H」と読まないように。v=20) */
       if (k > 1 && r.up) r.d += SEG.EN * (k - 1);
+      /* KMUL: 4画(KN)以上で漢字(答えの字と、似た字)の形に合ったときは、はなれた線を合わせやすくする(「体」を「く」と「ま」に分けないように。v=37) */
       /* OFF: 近さは 0 より小さくもなるので、1字ごとに少し足す(足さないと、1本の線を1字と読んで分けすぎる。v=15) */
-      const c = best[e - k] + (r.d + (r.ch === "." && r.d === 0 ? 0 : SEG.OFF)) * (1 + SEG.MUL * (k - 1)) + SEG.LAM;
+      const c = best[e - k] + (r.d + (r.ch === "." && r.d === 0 ? 0 : SEG.OFF)) * (1 + (idx.length >= SEG.KN && /[\u4e00-\u9fff]/.test(r.ch) ? SEG.KMUL : SEG.MUL) * (k - 1)) + SEG.LAM;
       if (c < best[e]) { best[e] = c; from[e] = e - k; res[e] = { ch: r.ch, d: r.d, idx, x0, x1 }; }
     }
     const out = []; for (let e = m; e > 0; e = from[e]) out.unshift(res[e]);
