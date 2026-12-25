@@ -206,6 +206,7 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .wtx{text-align:center;color:var(--sub);font-size:14px;margin-top:30px;line-height:1.8}
 .wtx .pencil{display:block;width:120px;height:62px;margin:0 auto 6px}
 .wtx b{font:700 20px/1 "Caveat",cursive;color:var(--ink)}
+.waitp .bkt{text-align:center;margin-top:18px}.waitp .bkt .btn{width:236px;margin:0 auto 9px}.waitp .bkt small{display:block;font-size:12px;line-height:1.6;color:var(--sub)}
 .pn{animation:pn 1.4s ease-in-out infinite;transform-origin:69px 51px}
 @keyframes pn{50%{transform:translate(-36px,2px)}}
 

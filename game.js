@@ -636,23 +636,52 @@ function grade() {
 /* 提出(5分たったら自動で) */
 function submit(auto) {
   if (!tst || tst.sent) return;
-  commitPad(); tst.sent = true; clearInterval(tst.timer); tst.pad && tst.pad.stop();
+  commitPad(); if (!tst.solo) saveTest(); tst.sent = true; clearInterval(tst.timer); tst.pad && tst.pad.stop();
   const used = Math.min(DUR, (tst.solo ? Date.now() : nowS()) - tst.at), r = grade();
   const mine = Object.assign(r, { t: auto ? DUR : Math.max(0, used), nm: me.name || T('自分') });
-  tst.mine = mine; LS.del('sa-t');
+  tst.mine = mine; if (tst.solo) LS.del('sa-t');   /* ルームでは、「テストにもどる」のために残す(結果の画面で消す) */
   if (tst.solo) { rv = null; return drawResult(); }
   ref.child('ans/' + me.id).set(mine).catch(e => { console.warn(e); });
   ref.child('prog/' + me.id).set(tst.qs.length).catch(() => { });
   drawWait();
 }
-/* 提出したあと、みんなを待つ */
+/* 提出したあと、みんなを待つ。ほかの人のデータが変わったときは一覧だけ直す(ボタンを押すとちゅうで消えないように) */
 function drawWait() {
-  page = 'wait'; guard('room', leave);
-  const ans = (room && room.ans) || {}, ps = plist();
+  const ans = (room && room.ans) || {}, ps = plist(), again = page === 'wait' && drawWait.key === tst.key && app.querySelector('.waitp .lst');
+  const lst = `<div class="memo lst"><div class="mh">${T('提出')}</div>${ps.map(([u, p]) => `<div class="r">${PP.seal(colorOf(u), p.name)}<span class="nm" style="color:${colorOf(u)}">${esc(p.name)}</span>${ans[u] ? `<span class="ok">${PP.check}${T('提出')}</span>` : `<span class="wt">${T('解いています…')}</span>`}</div>`).join('')}</div>`;
+  if (again) { again.outerHTML = lst; return; }
+  page = 'wait'; guard('room', leave); drawWait.key = tst.key;
   app.innerHTML = `<div class="waitp"><div class="hd"><div class="ttl">${testTitle(tst.g, tst.s)}<small>${roundLabel()}</small></div>${logo(false)}</div>
-<div class="memo lst"><div class="mh">${T('提出')}</div>${ps.map(([u, p]) => `<div class="r">${PP.seal(colorOf(u), p.name)}<span class="nm" style="color:${colorOf(u)}">${esc(p.name)}</span>${ans[u] ? `<span class="ok">${PP.check}${T('提出')}</span>` : `<span class="wt">${T('解いています…')}</span>`}</div>`).join('')}</div>
-<div class="wtx">${PP.pencil}${T('みんなの提出を待っています')}<br><small>${T('のこり')} <b id="tm2">${mmss(tst.at + DUR - nowS())}</b></small></div></div>`;
-  clearInterval(drawWait.h); drawWait.h = setInterval(() => { const el = $('tm2'); if (!el || page !== 'wait') return clearInterval(drawWait.h); el.textContent = mmss(tst.at + DUR - nowS()); hostCheck(); }, 500);
+${lst}
+<div class="wtx">${PP.pencil}${T('みんなの提出を待っています')}<br><small>${T('のこり')} <b id="tm2">${mmss(tst.at + DUR - nowS())}</b></small></div>
+${canBack() ? `<div class="bkt" id="bkt"><button class="btn" id="bt"><span>${T('テストにもどる')}</span></button><small>${T('提出を取り消して、続きから直せます')}<br>${T('全員が提出したら、すぐ結果に進みます')}</small></div>` : ''}</div>`;
+  if ($('bt')) $('bt').onclick = backToTest;
+  clearInterval(drawWait.h); drawWait.h = setInterval(() => { const el = $('tm2'); if (!el || page !== 'wait') return clearInterval(drawWait.h); el.textContent = mmss(tst.at + DUR - nowS()); if (left() <= 0 && $('bkt')) $('bkt').remove(); hostCheck(); }, 500);
+}
+/* ===== 提出を取り消して、テストにもどる(v=32。2026-12-25) =====
+   5分たつ前で、まだ解いている人がいるときだけ。残り時間は止まらない。答えは、消さずに残してあるもの(読み直したあとは端末の sa-t)を使う */
+const savedTest = key => { try { const v = JSON.parse(LS.get('sa-t') || 'null'); return !!(v && v.key === key && Array.isArray(v.a)); } catch (e) { return false; } };
+const canBack = () => !!(tst && !tst.solo && tst.sent && left() > 0 && (tst.a.length || savedTest(tst.key)));
+async function backToTest() {
+  if (!canBack() || !ref || !room || room.state !== 'test' || allIn()) return;
+  const my = tst, r = ref;
+  my.sent = false; my.re = true; my.fi = 0;
+  /* 先に自分の画面をもどしてから、提出を取り消す */
+  if (my.a.length) { my.timer = setInterval(tick, 250); drawTest(); }
+  const done = my.a.length ? answered() : JSON.parse(LS.get('sa-t')).a.filter(x => x.done).length;
+  const up = r.update({ ['ans/' + me.id]: null, ['prog/' + me.id]: done }).catch(e => {
+    /* 取り消せなかった: 前の提出のまま */
+    console.warn(e); if (tst && tst.key === my.key && ref === r && room && room.state === 'test') { clearInterval(tst.timer); tst.sent = true; drawWait(); }
+  });
+  /* 読み直したあとは、字のデータと答えを読んでから始める */
+  if (!my.a.length) { const b = beginTest({ g: my.g, s: my.s, seed: my.key.slice((code + ':' + my.n + ':').length), qs: my.qs, at: my.at, n: my.n }); if (tst) tst.re = true; await b; }
+  await up;
+}
+/* もどったのと同時に結果へ進んでしまったとき: いまの答えで提出しなおす(0点・見学にならないように) */
+function lateSubmit() {
+  const t = room.test;
+  if (!tst || !tst.re || tst.sent || !t || tst.key !== code + ':' + t.n + ':' + t.seed || (room.ans && room.ans[me.id]) || nowS() > tst.at + DUR + 15000) return;
+  submit(left() <= 0);
 }
 function quitTest() {
   if (tst && tst.solo) { if (confirm(T('練習をやめますか？'))) { stopTest(); tst = null; LS.del('sa-t'); home(); } return; }
@@ -723,7 +752,7 @@ function bindInkSend(o) {
   };
 }
 function drawResult() {
-  page = 'result'; stopTest();
+  page = 'result'; stopTest(); if (room) LS.del('sa-t');
   const solo1 = tst && tst.solo, mine = solo1 ? tst.mine : (room && room.ans && room.ans[me.id]), qs = solo1 ? tst.qs : room.test.qs, max = qs.length * 10;
   const g = solo1 ? tst.g : room.test.g, s = solo1 ? tst.s : room.test.s;
   const full = mine && mine.sc === max;
@@ -983,7 +1012,7 @@ function onRoom() {
     else updatePpl();
     return hostCheck();
   }
-  if (st === 'result') { if (page === 'review' && rv) return drawReview(); return drawResult(); }
+  if (st === 'result') { lateSubmit(); if (page === 'review' && rv) return drawReview(); return drawResult(); }
   if (st === 'table') return drawTable(false);
   if (st === 'final') return drawTable(true);
   if (st === 'team' && room.tm) return onTeam();
@@ -992,12 +1021,14 @@ function onRoom() {
 /* 管理者: 全員が提出したか、5分(+少し)たったら、結果へ */
 /* テストを受けている人(始まったときにいた人)が全員提出したか、5分(+少し)たったら、管理者が結果へ進める。
    接続が切れた人は60秒待つ(戻ってこなければ、その人は待たない) */
-function hostCheck() {
-  if (!ref || !room || room.state !== 'test' || !isHost() || !room.test || typeof room.test.at !== 'number') return;
+function allIn() {
   const ans = room.ans || {}, pl = room.players || {}, now = Date.now();
   const ps = Object.keys(room.test.pl || {}).length ? Object.keys(room.test.pl) : Object.keys(pl);
-  const allIn = ps.length && ps.every(u => ans[u] || (!pl[u] && gone[u] && now - gone[u] >= GONE_WAIT));
-  if (allIn || nowS() > room.test.at + DUR + 8000) ref.update({ state: 'result' });
+  return !!ps.length && ps.every(u => ans[u] || (!pl[u] && gone[u] && now - gone[u] >= GONE_WAIT));
+}
+function hostCheck() {
+  if (!ref || !room || room.state !== 'test' || !isHost() || !room.test || typeof room.test.at !== 'number') return;
+  if (allIn() || nowS() > room.test.at + DUR + 8000) ref.update({ state: 'result' });
 }
 /* 抜けた人を見つけた時刻(戻ってきたら消す) */
 function watchGone() {
