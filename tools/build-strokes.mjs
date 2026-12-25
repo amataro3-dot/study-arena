@@ -1,5 +1,6 @@
 // 書き順データを作る道具(KanjiVG → data/*.js)。
 // 使い方: node tools/build-strokes.mjs <KanjiVG の kanji フォルダ> <学年別漢字の json>
+//   (理科・社会の答えに漢字を足したとき: node tools/build-strokes.mjs <kanjiフォルダ> x → data/kanjix.js だけを作り直す)
 //   学年別漢字の json は {"1":"一右雨…","2":"…",…,"6":"…"}(学年別漢字配当表。2020年度から)
 // 作るもの:
 //   data/base.js    … ひらがな・カタカナ・ー・数字・英字(読み取りの候補)
@@ -13,7 +14,7 @@ import { join } from 'node:path';
 
 const [dir, gradesFile] = process.argv.slice(2);
 if (!dir || !gradesFile) { console.error('使い方: node tools/build-strokes.mjs <kanjiフォルダ> <grades.json>'); process.exit(1); }
-const grades = JSON.parse(readFileSync(gradesFile, 'utf8'));
+const grades = gradesFile === 'x' ? null : JSON.parse(readFileSync(gradesFile, 'utf8'));
 
 /* SVG の path の d を、点の列(1本の線)にする。曲線は細かく区切る */
 function pathPoints(d) {
@@ -62,14 +63,23 @@ function strokesOf(ch) {
   if (!list.length) throw new Error('線がない ' + ch);
   return list.map(([, d]) => rdp(pathPoints(d), .7).flatMap(([x, y]) => [Math.round(x), Math.round(y)]));
 }
-function writeData(name, chars, comment) {
+function writeData(name, chars, comment, opt = '') {
   const o = {};
   for (const c of chars) o[c] = strokesOf(c);
-  const body = `/* ${comment}\n   KanjiVG(Ulrich Apel、CC BY-SA 3.0)から tools/build-strokes.mjs で作ったもの。手で直さない。 */\nSA_STROKES(${JSON.stringify(o)});\n`;
+  const body = `/* ${comment}\n   KanjiVG(Ulrich Apel、CC BY-SA 3.0)から tools/build-strokes.mjs で作ったもの。手で直さない。 */\nSA_STROKES(${JSON.stringify(o)}${opt});\n`;
   writeFileSync(join('data', name), body);
   console.log(name, chars.length + '字', Math.round(body.length / 1024) + 'KB');
 }
 
+/* 理科・社会の答えにある、小学校で習わない漢字だけ(v=36) */
+if (!grades) {
+  globalThis.window = globalThis; (0, eval)(readFileSync('questions.js', 'utf8'));
+  const has = new Set(); globalThis.SA_STROKES = o => Object.keys(o).forEach(c => has.add(c));
+  for (let g = 1; g <= 6; g++) (0, eval)(readFileSync(`data/kanji${g}.js`, 'utf8'));
+  const need = new Set(); for (let g = 3; g <= 6; g++) for (const s of ['ri', 'sha']) for (const q of SAQ.pool(g, s)) if (q.k === 'kana') for (const c of q.a.join('')) if (SAQ.isKanji(c) && !has.has(c)) need.add(c);
+  writeData('kanjix.js', [...need].sort(), '理科・社会の答えに使う、小学校で習わない漢字の書き順', ', 1');
+  process.exit(0);
+}
 mkdirSync('data', { recursive: true });
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => String.fromCodePoint(a + k));
 /* ひらがな(ぁ〜ゖ のうち、ゔゕゖ はのぞく)・カタカナ(ァ〜ヶ のうち ヴ も入れる。ヵヶ はのぞく)・ー・数字・英字 */

@@ -119,7 +119,7 @@ const SMALL = 'ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ', BI
 const HIRA = range(0x3041, 0x3093).filter(c => !SMALL.includes(c) && !'ゐゑ'.includes(c));
 const KATA = range(0x30a1, 0x30f4).filter(c => !SMALL.includes(c) && !'ヰヱ'.includes(c)).concat(['ー']);
 const DIGIT = range(0x30, 0x39), LATIN = range(0x61, 0x7a).concat(range(0x41, 0x5a).filter(c => c !== 'I'));
-const ALL_KANJI = () => Object.keys(Ink._DB).filter(c => SAQ.isKanji(c));
+const ALL_KANJI = () => Object.keys(Ink._DB).filter(c => SAQ.isKanji(c) && !Ink.isX(c));
 const candCache = {};
 /* その問題で、書いた字を何の中から選ぶか */
 function candsOf(q) {
@@ -269,7 +269,8 @@ async function beginTest(t) {
   if (saved && saved.key === key && Array.isArray(saved.a)) { tst.a = saved.a; tst.i = saved.i || 0; }
   app.innerHTML = `<div class="loading">${logo(false)}<p>${T('テストを準備しています…')}</p></div>`;
   const gs = [...new Set([1, 2, 3, 4, 5, 6])];
-  try { await Ink.loadGrades(gs); } catch (e) { console.warn(e); }
+  /* kanjix: 理科・社会の答えに使う、中学で習う漢字(v=36)。読めなくても、ひらがなでは答えられる */
+  try { await Promise.all([Ink.loadGrades(gs), Ink.load('kanjix').catch(e => console.warn(e))]); } catch (e) { console.warn(e); }
   await Promise.race([loadAI(), new Promise(ok => setTimeout(ok, 4000))]);   /* AIが4秒で読めなければ、前の読み方(お手本とくらべる)で始める */
   if (!tst || tst.key !== key) return;
   markSeen(tst.qs);

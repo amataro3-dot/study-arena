@@ -8,7 +8,9 @@
    ブラウザでも node(テスト)でも読める。 */
 (function (G) {
   const DB = {};                 /* 字 → 線の配列([x0,y0,x1,y1,…]) */
-  G.SA_STROKES = o => Object.assign(DB, o);
+  /* EX: 理科・社会の答えのためだけに足した字(data/kanjix.js。v=36)。書き取りの〇✕(rival)と、似た字さがしには使わない(前と同じ判定のまま) */
+  const EX = new Set();
+  G.SA_STROKES = (o, x) => { for (const c in o) { if (x && DB[c]) continue; DB[c] = o[c]; x ? EX.add(c) : EX.delete(c); } };
   const has = c => !!DB[c];
 
   /* ---------- 小さな道具 ---------- */
@@ -342,7 +344,7 @@
      LG: 2番目の字より、これだけ近いこと(「力」と「刀」のような似た字は、差がないので✕のまま)。LGL: 長さのくらべに落ちた字は、もっとはっきり近いこと
      RN: 理科・社会で、画数のちがう漢字も読む(kread)のは、書いた線がこの数より多いか同じとき(かなとまちがえないように) */
   const kn = { size: 0, by: {} };
-  const sameN = n => { const ks = Object.keys(DB); if (ks.length !== kn.size) { kn.size = ks.length; kn.by = {}; for (const c of ks) if (/[\u4e00-\u9fff]/.test(c)) (kn.by[DB[c].length] = kn.by[DB[c].length] || []).push(c); } return kn.by[n] || []; };
+  const sameN = n => { const ks = Object.keys(DB); if (ks.length !== kn.size) { kn.size = ks.length; kn.by = {}; for (const c of ks) if (/[\u4e00-\u9fff]/.test(c) && !EX.has(c)) (kn.by[DB[c].length] = kn.by[DB[c].length] || []).push(c); } return kn.by[n] || []; };
   /* 書いた線と同じ画数の漢字に、ch のほかに ずれが lim より小さい字があるか */
   function rival(strokes, ch, lim) {
     const D0 = normSet(strokes);
@@ -708,5 +710,5 @@
     if (strokes.length === 1 && sz > 5 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < sz * .6 && plen(p) > sz * 2.2) return 2;
     return 1;
   }
-  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, _AIP: AIP, _aiPic: aiPic, _aiRun: aiRun, _aiLog: aiLog, aiReady: () => !!AI, aiOff: () => (AI = null), warm: c => { if (has(c)) tcloud(c); }, read, kanji, _kread: kread, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, encM, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
+  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, _AIP: AIP, _aiPic: aiPic, _aiRun: aiRun, _aiLog: aiLog, aiReady: () => !!AI, aiOff: () => (AI = null), warm: c => { if (has(c)) tcloud(c); }, read, kanji, _kread: kread, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, encM, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, isX: c => EX.has(c), strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
 })(typeof window !== 'undefined' ? window : globalThis);
