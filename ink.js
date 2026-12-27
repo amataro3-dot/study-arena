@@ -394,6 +394,16 @@
     if (!best) return { shape: false, order: false, rate: 0, why: 'count', n, need };
     return Object.assign(best, { order: false, rate: best.shape ? .8 : 0, why: 'count1', n, need });
   }
+  /* 漢字の書きはじめか(v=40): 書いた線が、その漢字のはじめの何画かと同じ形なら true。「1字ずつ」で、漢字のとちゅうで次のマスへ進まないように使う。
+     4画以上のときだけ見る(3画までは かなと区別できない) */
+  const BEGIN = { ORD: .12, ANY: .08 };   /* ORD: 書き順どおりのとき、ANY: 順番がちがうとき */
+  function begun(strokes, ch) {
+    const T0 = DB[ch], n = strokes.length;
+    if (!T0 || n < 4 || n >= T0.length) return false;
+    const r = pair(normSet(strokes), kprep(T0.slice(0, n)).T);
+    if (r.mean >= (inOrder(r.a) ? BEGIN.ORD : BEGIN.ANY)) return false;
+    return !kread(strokes, [ch]);   /* つなげて書いて、もう1字になっているときは待たない */
+  }
   /* 2画少ない字(2か所つなげて書いた)。理科・社会の答えを読むときだけ使う(v=31。国語の書き取りでは使わない)
      1か所めの分け方を、ざっと(足りない線は「なし」として)くらべて、よい4つだけ、もう1か所も分けてみる */
   function kanji2(strokes, ch) {
@@ -517,7 +527,7 @@
     /* わくから少しはみ出しても、線の形はそのまま残す(はしで止めると「う」「ら」の下が切れて読めなくなる) */
     const lim = (v, a, b) => Math.max(a, Math.min(b, v));
     const pos = e => { const r = cv.getBoundingClientRect(); return [lim((e.clientX - r.left) / r.width * S, -S * .4, S * 1.4), lim((e.clientY - r.top) / r.height * S, -S * .4, S * 1.4)]; };
-    const idle = () => { clearTimeout(timer); const w = typeof o.wait === 'function' ? o.wait(strokes) : o.wait; if (w && strokes.length && o.onIdle) timer = setTimeout(() => o.onIdle(strokes.slice()), w); };
+    const idle = () => { clearTimeout(timer); const w = typeof o.wait === 'function' ? o.wait(strokes) : o.wait; if (w && strokes.length && o.onIdle) timer = setTimeout(() => { if (o.hold && o.hold(strokes)) return; o.onIdle(strokes.slice()); }, w); };
     const seg = (q, p) => { cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = o.ink || '#26324d'; cx.lineWidth = lw; cx.beginPath(); cx.moveTo(q[0] * k, q[1] * k); cx.lineTo(p[0] * k + (p === q ? .1 : 0), p[1] * k); cx.stroke(); };
     cv.addEventListener('pointerdown', e => { e.preventDefault(); clearTimeout(timer); try { cv.setPointerCapture(e.pointerId); } catch (x) { } cur = [pos(e)]; seg(cur[0], cur[0]); });
     cv.addEventListener('pointermove', e => {
@@ -717,5 +727,5 @@
     if (strokes.length === 1 && sz > 5 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < sz * .6 && plen(p) > sz * 2.2) return 2;
     return 1;
   }
-  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, _AIP: AIP, _aiPic: aiPic, _aiRun: aiRun, _aiLog: aiLog, aiReady: () => !!AI, aiOff: () => (AI = null), warm: c => { if (has(c)) tcloud(c); }, read, kanji, _kread: kread, similar, near, pad, wpad, segment, toCell, load, loadGrades, enc, encM, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, isX: c => EX.has(c), strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
+  G.Ink = { ver: VER, compose, lateMark, _mks: v => (MKS = v), _CW: CW, _RP: RP, _AIP: AIP, _aiPic: aiPic, _aiRun: aiRun, _aiLog: aiLog, aiReady: () => !!AI, aiOff: () => (AI = null), warm: c => { if (has(c)) tcloud(c); }, read, kanji, _kread: kread, similar, near, begun, pad, wpad, segment, toCell, load, loadGrades, enc, encM, dec, setHand, handCount: () => Object.values(XT).reduce((a, v) => a + v.length, 0), svgPath, model, has, isX: c => EX.has(c), strokeCount: c => DB[c] ? DB[c].length : 0, _DB: DB, _K: K, _SEG: SEG };
 })(typeof window !== 'undefined' ? window : globalThis);

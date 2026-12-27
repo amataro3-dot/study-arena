@@ -290,6 +290,7 @@ function tick() {
   if (!tst) return;
   const el = $('tm'), l = left();
   if (el) el.textContent = mmss(l);
+  if ($('btm')) $('btm').textContent = mmss(l);
   if (l <= 0 && !tst.sent) submit(true);
 }
 const answered = () => tst.a.filter(x => x.done).length;
@@ -365,7 +366,7 @@ function drawTest() {
   const area = q.k === 'kigou'
     ? `${choiceHTML(q, a)}<button class="btn main go" id="ok"><span>${T('答える')}</span></button>`
     : isNum(q)
-    ? `${fieldHTML(q, a)}${keysHTML(q)}${hasMemo(q) ? `<div class="mt"><span>${T('計算メモ')}</span><button class="btn xs" id="un"><span>${T('1本もどす')}</span></button><button class="btn xs" id="cl"><span>${T('全部消す')}</span></button></div><div class="pad wide memop ${isTwo(q) || !tst.solo ? 'lo' : ''}" id="pad"></div>` : ''}`
+    ? `${fieldHTML(q, a)}${keysHTML(q)}${hasMemo(q) ? `<div class="mt"><span>${T('計算メモ')}</span><button class="btn xs" id="wd"><span>${T('広げる')}</span></button><button class="btn xs" id="un"><span>${T('1本もどす')}</span></button><button class="btn xs" id="cl"><span>${T('全部消す')}</span></button></div><div class="pad wide memop ${isTwo(q) || !tst.solo ? 'lo' : ''}" id="pad"></div>` : ''}`
     : juku
     ? `<div class="kpad jk"><div class="pad mid" id="pad0"></div><div class="pad mid" id="pad1"></div></div><div class="krow"><button class="btn" id="un"><span>${T('1画もどす')}</span></button><button class="btn" id="cl"><span>${T('全部消す')}</span></button></div><button class="btn main go" id="ok"><span>${T('答える')}</span></button>`
     : kanji
@@ -373,12 +374,12 @@ function drawTest() {
     : isSmooth()
       ? `${fieldHTML(q, a)}${modeHTML()}<div class="pad wide" id="pad"></div><div class="krow">${smallBtn}<button class="btn" id="cl"><span>${T('全部消す')}</span></button><button class="btn main" id="ok"><span>${T('答える')}</span></button></div>`
       : `${fieldHTML(q, a)}${modeHTML()}<div class="padw"><div class="pad" id="pad"></div><div class="side"><button class="btn" id="nx"><span>${T('次の字')}</span></button>${smallBtn}<button class="btn main" id="ok"><span>${T('答える')}</span></button></div></div>`;
-  app.innerHTML = `<div class="test">
+  app.innerHTML = `<div class="test ${hasMemo(q) ? 'memoq' : ''}">
 <div class="hd"><div class="ttl">${testTitle(tst.g, tst.s)}<small>${sub}</small></div><div class="timer">${T('のこり')}<b id="tm">${mmss(left())}</b></div></div>
 ${pplHTML()}${nums}
 ${qHTML(q, tst.i)}${area}
-<div class="hint">${hintOf(q)}</div>
-<div class="tbot"><button class="btn xs" id="qt"><span>${tst.solo ? T('やめる') : T('ルームを出る')}</span></button>${all ? `<button class="btn main sub" id="sb"><span>${T('提出')}</span></button>` : `<button class="btn xs" id="sb"><span>${T('提出')}</span></button>`}</div>
+${hasMemo(q) ? '' : `<div class="hint">${hintOf(q)}</div>`}
+<div class="tbot"><button class="btn xs" id="qt"><span>${tst.solo ? T('やめる') : T('ルームを出る')}</span></button>${hasMemo(q) ? `<div class="hint">${hintOf(q)}</div>` : ''}${all ? `<button class="btn main sub" id="sb"><span>${T('提出')}</span></button>` : `<button class="btn xs" id="sb"><span>${T('提出')}</span></button>`}</div>
 <div class="toast" id="toast"></div></div>`;
   app.querySelectorAll('.nums button').forEach(b => b.onclick = () => { commitPad(); tst.i = +b.dataset.q; tst.fi = 0; saveTest(); drawTest(); });
   $('qt').onclick = quitTest;
@@ -401,7 +402,9 @@ ${qHTML(q, tst.i)}${area}
   } else {
     /* 次のマスへ進むまでの時間。答えに漢字がある問題で4画以上書いたら、漢字のとちゅうかもしれないので 0.4秒長く待つ(v=22。「虫」の最後の点など) */
     const kan = q.a.some(x => /[\u4e00-\u9fff]/.test(x));
-    tst.pad = Ink.pad(padEl, { size: 212, wait: s => 700 + 60 * Math.min(10, s.length) + (kan && s.length >= 4 ? 400 : 0), onIdle: s => addChar(s) });
+    /* 書いた線が答えの漢字の書きはじめと同じ形なら、書き終わるまで進まない(v=40。「現」の「王」、「鉄」の「金」など)。「次の字」では進む */
+    const kj = [...new Set([...q.a.join('')].filter(c => /[\u4e00-\u9fff]/.test(c) && Ink.has(c)))];
+    tst.pad = Ink.pad(padEl, { size: 212, wait: s => 700 + 60 * Math.min(10, s.length) + (kan && s.length >= 4 ? 400 : 0), hold: s => kj.some(c => Ink.begun(s, c)), onIdle: s => addChar(s) });
     $('nx').onclick = () => commitPad();
     $('bs').onclick = () => { delChar(); };
     if ($('sm')) $('sm').onclick = () => { commitPad(); smallChar(); };
@@ -436,15 +439,68 @@ function drawTap(q, a) {
     a.done = false; saveTest(); field();
   });
   const el = $('pad'); if (!el) return;
-  /* 計算メモ: 書くだけ。読み取らない */
+  const m = memoBox(el, { get: () => a.memo || [], set: x => { a.memo = x; saveTest(); } });
+  tst.pad = m.pad;
+  $('un').onclick = m.undo; $('cl').onclick = m.clear;
+  $('wd').onclick = () => memoOpen(`<p>${q.t}</p>`, m);
+}
+/* ===== 計算メモ(書くだけ。読み取らない)。ダブルス・4人でチャレンジ(team.js)でも使う =====
+   線は、わくの大きさに関係なく同じ大きさで覚える(109 が 210px)。
+   広げた画面で下のほうまで書いたら、小さいわくでは全部見えるように縮めて出す(v=40) */
+const MEMO_H = 210;
+const memoMap = (S, k, dx) => S.map(p => p.map(([x, y]) => [Math.round((x * k + dx) * 100) / 100, Math.round(y * k * 100) / 100]));
+/* わくを、画面の下のあいている分だけのばす(スクロールが出ない高さまで。もとより小さくはしない) */
+function memoGrow(el) {
+  const tb = app.querySelector('.tbot'); if (!tb) return;
+  const pb = parseFloat(getComputedStyle(app).paddingBottom) || 0, pd = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+  const free = Math.floor(innerHeight - (tb.getBoundingClientRect().bottom + scrollY) - pb - pd - 4);
+  if (free > 0) el.style.height = Math.max(el.clientHeight, Math.min(380, el.clientHeight + free)) + 'px';
+}
+function memoPad(el, onChange) {
   const W = Math.max(240, Math.round(el.clientWidth || 324)), H = Math.round(el.clientHeight || 190);
   PP.sd('wpf');
   el.innerHTML = `<svg class="pf" viewBox="0 0 ${W} ${H}"><path d="M1,1H${W - 1}V${H - 1}H1Z" fill="#fffef8"/><g stroke-dasharray="6 5">${PP.line(-2, 1, W + 2, 1, '#9aa6bd', 1.6, 1) + PP.line(W - 1, -2, W - 1, H + 2, '#9aa6bd', 1.6, 1) + PP.line(W + 2, H - 1, -2, H - 1, '#9aa6bd', 1.6, 1) + PP.line(1, H + 2, 1, -2, '#9aa6bd', 1.6, 1)}</g></svg>`;
-  tst.pad = Ink.wpad(el, { w: W, h: H, width: 2.3, still: true, onChange: s => { a.memo = s; saveTest(); } });
-  if (a.memo && a.memo.length) tst.pad.set(a.memo);
-  $('un').onclick = () => { const n = tst.pad.strokes().length; if (n) tst.pad.remove([n - 1]); };
-  $('cl').onclick = () => tst.pad.clear();
+  return Object.assign(Ink.wpad(el, { w: W, h: H, width: 2.3 * MEMO_H / H, still: true, onChange }), { f: MEMO_H / H });
 }
+/* 覚えた線 → わくの中の場所。はみ出すときだけ、全部見えるように縮めて、横はまん中に */
+function memoFit(S, pad) {
+  const f = S.flat(), k = pad.f; if (!f.length) return { k, dx: 0 };
+  const xs = f.map(p => p[0] * k), l = Math.min(...xs), r = Math.max(...xs), bot = Math.max(...f.map(p => p[1] * k)), VW = pad.VW;
+  if (l >= -1 && r <= VW + 1 && bot <= 110) return { k, dx: 0 };
+  const x0 = Math.min(0, l), x1 = Math.max(VW, r), z = Math.min(1, bot > 109 ? 104 / bot : 1, VW / (x1 - x0));
+  return { k: k * z, dx: (VW - (x1 - x0) * z) / 2 - x0 * z };
+}
+/* いつもの画面の小さいわく。o: {get() 線, set(線)} */
+function memoBox(el, o) {
+  memoGrow(el);
+  let at = { k: 1, dx: 0 };
+  const pad = memoPad(el, s => o.set(memoMap(s, 1 / at.k, -at.dx / at.k)));
+  const show = () => { const S = o.get(); at = memoFit(S, pad); pad.set(memoMap(S, at.k, at.dx)); };
+  show();
+  return { pad, show, o, undo: () => { const n = pad.strokes().length; if (n) pad.remove([n - 1]); }, clear: () => { pad.clear(); show(); } };
+}
+/* 計算メモを画面いっぱいに広げる。閉じると、小さいわくにも同じ線が出る */
+function memoOpen(qt, m) {
+  memoClose();
+  const d = document.createElement('div'); d.className = 'mbig';
+  d.innerHTML = `<div class="bh"><div class="bq ${qt.replace(/<[^>]*>/g, '').length > 16 ? 'l' : ''}">${qt}</div><div class="timer">${T('のこり')}<b id="btm">${($('tm') || $('ttm') || {}).textContent || ''}</b></div></div>
+<div class="mt"><button class="btn xs" id="bun"><span>${T('1本もどす')}</span></button><button class="btn xs" id="bcl"><span>${T('全部消す')}</span></button><button class="btn main xs" id="bx"><span>${T('閉じる')}</span></button></div><div class="pad wide" id="bpad"></div>`;
+  app.append(d);
+  let pad, at;
+  const build = () => {
+    const el = d.querySelector('#bpad'), S = m.o.get(); el.innerHTML = '';
+    pad = memoPad(el, s => m.o.set(memoMap(s, 1 / at.k, -at.dx / at.k))); at = memoFit(S, pad); pad.set(memoMap(S, at.k, at.dx));
+  };
+  build();
+  const onSize = () => { if (d.isConnected) build(); else removeEventListener('resize', onSize); };
+  addEventListener('resize', onSize);
+  $('bun').onclick = () => { const n = pad.strokes().length; if (n) pad.remove([n - 1]); };
+  $('bcl').onclick = () => pad.clear();
+  const close = () => { removeEventListener('resize', onSize); window.BackFirst = null; if (!d.isConnected) return false; d.remove(); m.show(); return true; };
+  $('bx').onclick = close;
+  window.BackFirst = close;   /* 戻るボタンでも閉じる(index.html) */
+}
+const memoClose = () => { if (window.BackFirst) window.BackFirst(); };
 /* 熟語の書き取り: 大きいマス2つ。書いたマス(押したマス)が、いま書いているマス(赤いわく) */
 function drawJuku(q, a) {
   const n = [...q.a[0]].length, S = Math.min(156, Math.floor(((app.clientWidth || 360) - 44) / n));
@@ -635,7 +691,7 @@ function grade() {
       /* ink には計算メモの線を入れる(算数で、書いたときだけ) */
       const val = Array.isArray(a.v) ? a.v : String(a.v || '').replace(/\.$/, '');
       mk.push(correct(q, val) ? 10 : 0); ko.push(0); v.push(Array.isArray(val) ? val.join('|') : val);
-      ink.push(hasMemo(q) && a.memo && a.memo.length ? Ink.encM(a.memo) : '');
+      ink.push(hasMemo(q) && a.memo && a.memo.length ? Ink.encM(memoMap(a.memo, 1, Math.max(0, -Math.min(...a.memo.flat().map(p => p[0]))))) : '');
     } else {
       const val = a.done || hasValue(q, a) ? a.v : '';
       mk.push(correct(q, val) ? 10 : 0); ko.push(0);

@@ -428,3 +428,20 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .cd3 .g1 .mk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.cd3 .g1 small{position:absolute;right:0;bottom:-7px;font-size:10px;color:#9aa6bd}
 .cd3 .g1 .blank{font-size:11px;white-space:nowrap}.cd3 .dt{align-self:center;margin:22px -4px 0}
 .cards.one .cd3{width:72%}
+/* 計算メモのある問題: すき間をつめて、メモを大きくする(v=40) */
+.memoq .q{min-height:0;margin-top:8px;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:14px}
+.memoq .q p{margin-top:2px}.memoq .q p.math{margin-top:0}
+.memoq .ans{margin-top:4px}
+.memoq .tbot{margin-top:10px;gap:10px}.memoq .tbot .hint{flex:1;margin:0;font-size:11px;line-height:1.4}.memoq .tbot .btn{flex:none}
+/* 計算メモを広げた画面(v=40) */
+.mbig{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;touch-action:none;
+ padding:calc(14px + env(safe-area-inset-top)) max(16px,calc(50% - 240px)) calc(16px + env(safe-area-inset-bottom));
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .5  0 0 0 0 .45  0 0 0 0 .3  0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"),
+ linear-gradient(var(--grid) .5px,#0000 .5px) 0 -1px/18px 18px,linear-gradient(90deg,var(--grid) .5px,#0000 .5px) -1px 0/18px 18px,var(--paper)}
+.mbig .bh{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px}
+.mbig .bq{font-size:25px;line-height:1.4;padding-left:2px;letter-spacing:1px}.mbig .bq.l{font-size:14.5px;letter-spacing:0}.mbig .bq p{margin:0}
+.mbig .timer{background:#ffd0cb;box-shadow:0 2px 3px #0002;padding:4px 10px 3px;font-size:12px;transform:rotate(2deg);text-align:center;flex:none}
+.mbig .timer b{font:700 25px/1 "Caveat",cursive;margin-left:4px;color:#b3261e}
+.mbig .mt{margin:12px 0 0}.mbig .mt .btn{min-height:38px;padding:4px 14px;font-size:14px}
+.mbig .mt .main{margin-left:auto;padding:4px 20px}
+.mbig .pad.wide{flex:1;height:auto;min-height:0;margin:12px 0 0}

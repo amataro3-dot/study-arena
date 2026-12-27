@@ -103,6 +103,7 @@ const I18N = {
   'らんを押すと、そのらんに数字を入れられます。': ['Tap a box to type numbers in it.', '칸을 누르면 그 칸에 숫자를 넣을 수 있어요.'],
   '計算メモは点数に入りません。「みんなの答え」で見られます。': ['Scratch notes are not scored. Everyone can see them in the answers.', '계산 메모는 점수에 들어가지 않아요. 「모두의 답」에서 볼 수 있어요.'],
   '計算メモ': ['Scratch notes', '계산 메모'],
+  '広げる': ['Expand', '넓히기'], '閉じる': ['Close', '닫기'],
   '1本もどす': ['Undo', '한 획 되돌리기'],
   'メモなし': ['No notes', '메모 없음'],
   '答えを選んでね': ['Choose an answer', '답을 골라 주세요'],

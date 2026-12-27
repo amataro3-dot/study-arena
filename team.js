@@ -232,7 +232,7 @@ function drawTeamQ(tm, c) {
   const q = tm.qs[c.i], S = slotsOf(tm, c.i), mine = S.find(s => s.u === me.id), n = tm.kind === 'quad' ? 4 : 2, dig = isDig(q);
   if (c.i === 0) markSeen(tm.qs);
   const area = !mine ? `<div class="wtx">${PP.pencil}${T('観戦中です。みんなの答えを待っています')}</div>`
-    : dig ? `<div class="keys five">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(k => `<button class="btn" data-k="${k}"><span>${k}</span></button>`).join('')}</div><button class="btn main go" id="ok"><span>${T('答える')}</span></button><div class="mt"><span>${T('計算メモ')}</span><button class="btn xs" id="un"><span>${T('1本もどす')}</span></button><button class="btn xs" id="cl"><span>${T('全部消す')}</span></button></div><div class="pad wide memop lo" id="pad"></div>`
+    : dig ? `<div class="keys five">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(k => `<button class="btn" data-k="${k}"><span>${k}</span></button>`).join('')}</div><button class="btn main go" id="ok"><span>${T('答える')}</span></button><div class="mt"><span>${T('計算メモ')}</span><button class="btn xs" id="wd"><span>${T('広げる')}</span></button><button class="btn xs" id="un"><span>${T('1本もどす')}</span></button><button class="btn xs" id="cl"><span>${T('全部消す')}</span></button></div><div class="pad wide memop lo" id="pad"></div>`
     : `<div class="kpad"><div class="pad" id="pad"></div></div><div class="krow"><button class="btn" id="un"><span>${T('1画もどす')}</span></button><button class="btn" id="cl"><span>${T('全部消す')}</span></button></div><button class="btn main go" id="ok"><span>${T('答える')}</span></button>`;
   app.innerHTML = `<div class="test teamq"><div class="hd"><div class="ttl">${tmTitle(tm)}</div><div class="timer">${T('のこり')}<b id="ttm"></b></div></div>
 <div class="sc" id="tsc">${teamScoreHTML(tm, c)}</div>
@@ -243,7 +243,7 @@ function drawTeamQ(tm, c) {
   $('qt').onclick = () => { if (confirm(T('ルームを出ますか？'))) leave(); };
   const my = tui, tick = () => {
     if (tui !== my) return;
-    const l = c.at + teamDur(tm, c.i) - nowS(), el = $('ttm'); if (el) el.textContent = mmss(Math.min(l, TEAM.DUR[tm.kind]));
+    const l = c.at + teamDur(tm, c.i) - nowS(), el = $('ttm'); const s = mmss(Math.min(l, TEAM.DUR[tm.kind])); if (el) el.textContent = s; if ($('btm')) $('btm').textContent = s;
     if (l <= 0 && mine && !my.sent) teamSubmit(true);
     teamCheck();
   };
@@ -254,9 +254,9 @@ function drawTeamQ(tm, c) {
   const slots = () => { const b = $('tsl'); if (b) b.innerHTML = teamSlotsHTML(my.tm, c); };
   if (dig) {
     app.querySelectorAll('.keys button').forEach(b => b.onclick = () => { my.val = b.dataset.k; slots(); app.querySelectorAll('.keys button').forEach(x => x.classList.toggle('on', x === b)); });
-    my.pad = memoPad($('pad')); my.make = () => ({ v: my.val, ok: bits(c => c === my.val) });
-    $('un').onclick = () => { const k = my.pad.strokes().length; if (k) my.pad.remove([k - 1]); };
-    $('cl').onclick = () => my.pad.clear();
+    const mm = memoBox($('pad'), { get: () => my.memo || [], set: x => { my.memo = x; } }); my.pad = mm.pad; my.make = () => ({ v: my.val, ok: bits(c => c === my.val) });
+    $('un').onclick = mm.undo; $('cl').onclick = mm.clear;
+    $('wd').onclick = () => memoOpen(teamQT(q), mm);
   } else {
     const S0 = 212, el = $('pad'), cands = q.k === 'hira' ? HIRA : q.k === 'kata' ? KATA : null;
     el.innerHTML = `${padFrame(S0)}<svg class="pf" viewBox="0 0 ${S0} ${S0}"><g stroke-dasharray="5 5">${PP.line(S0 / 2, 8, S0 / 2, S0 - 8, '#b7c0d0', 1.3, .3)}${PP.line(8, S0 / 2, S0 - 8, S0 / 2, '#b7c0d0', 1.3, .3)}</g></svg>`;
@@ -276,13 +276,6 @@ function drawTeamQ(tm, c) {
     teamSubmit(false);
   };
 }
-/* 計算メモのわく(読み取らない。みんなにも見せない) */
-function memoPad(el) {
-  const W = Math.max(240, Math.round(el.clientWidth || 324)), H = Math.round(el.clientHeight || 168);
-  PP.sd('wpf');
-  el.innerHTML = `<svg class="pf" viewBox="0 0 ${W} ${H}"><path d="M1,1H${W - 1}V${H - 1}H1Z" fill="#fffef8"/><g stroke-dasharray="6 5">${PP.line(-2, 1, W + 2, 1, '#9aa6bd', 1.6, 1) + PP.line(W - 1, -2, W - 1, H + 2, '#9aa6bd', 1.6, 1) + PP.line(W + 2, H - 1, -2, H - 1, '#9aa6bd', 1.6, 1) + PP.line(1, H + 2, 1, -2, '#9aa6bd', 1.6, 1)}</g></svg>`;
-  return Ink.wpad(el, { w: W, h: H, width: 2.3, still: true });
-}
 function teamSubmit(auto) {
   const my = tui; if (!my || my.sent || !my.make || !room || !room.tm) return;
   const c = room.tm.cur; if (c.ph !== 'q') return;
@@ -298,7 +291,7 @@ function teamSubmit(auto) {
 function teamSentView() {
   const my = tui; if (!my || my.sent) return; my.sent = true;
   const c = room.tm.cur, a = my.last || ansOf(room.tm, c.i)[me.id] || {}, el = $('tar'), ld = $('tld');
-  my.pad && my.pad.stop && my.pad.stop();
+  my.pad && my.pad.stop && my.pad.stop(); memoClose();
   if (ld) ld.innerHTML = T('答えました！');
   if (el) el.innerHTML = `<div class="tmy">${teamGlyph(a)}</div><div class="wait">${T('みんなの答えを待っています')}</div>`;
 }
