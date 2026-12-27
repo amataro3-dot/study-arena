@@ -150,6 +150,12 @@ function readR(q, strokes, dot) {
   return r;
 }
 const readChar = (q, strokes) => readR(q, strokes, q.k === 'kazu').ch;
+/* 答えが i で始まる英語(ice など)で、1文字目が縦線1本なら、大文字の I とみる(「l」と形では見分けられない。v=39) */
+function capI(q, ch, strokes) {
+  if (q.k !== 'eigo' || ch !== 'l' || strokes.length !== 1 || !q.a.some(a => /^i/i.test(a))) return ch;
+  const xs = strokes[0].map(p => p[0]), ys = strokes[0].map(p => p[1]);
+  return Math.max(...xs) - Math.min(...xs) < .4 * (Math.max(...ys) - Math.min(...ys)) ? 'i' : ch;
+}
 
 /* ===== スラスラ書き(横長のわくに続けて書く。2026-12-18) =====
    書くたびに、わくの線を全部 1字ずつに分けて読みなおす(Ink.segment)。答えのらんには読んだ字がすぐ出る。
@@ -193,6 +199,7 @@ function segOf(q, r) {
   let gs;
   if (kataOnly(q)) { const k = seg('kata'), h = seg('hira'); gs = h.cost < k.cost ? h : k; } else gs = seg();
   gs.forEach(g => { if (r.sm[gkey(r, g)]) g.ch = flipSmall(g.ch); });
+  if (gs.length && !r.b) gs[0].ch = capI(q, gs[0].ch, gs[0].idx.map(i => r.s[i]));
   return gs;
 }
 /* 読んだ字を答えのらんに入れる */
@@ -574,7 +581,7 @@ function addChar(strokes) {
       setVC(q, a, k0, cs.join(''), chs); dropRaw(q, a, k0); a.done = false; saveTest(); drawField(); return;
     }
   }
-  const ch = readChar(q, strokes);
+  let ch = readChar(q, strokes); if (!v0) ch = capI(q, ch, strokes);
   if (!ch || ch === '?') { logDel(a, '?', strokes); toast(T('読みとれませんでした。もう一度書いてね')); return; }
   const two = q.k === 'bunsu' || q.k === 'amari';
   if (two) {
