@@ -445,3 +445,17 @@ h3.dash:after{content:"";flex:1;height:0;border-top:1.5px dashed #9aa6bd}
 .mbig .mt{margin:12px 0 0}.mbig .mt .btn{min-height:38px;padding:4px 14px;font-size:14px}
 .mbig .mt .main{margin-left:auto;padding:4px 20px}
 .mbig .pad.wide{flex:1;height:auto;min-height:0;margin:12px 0 0}
+/* 待つ画面: ほかの人が答えた問題の数(v=41) */
+.lst .pgb{width:96px;height:11px;flex:none;border:1.4px solid var(--ink);border-radius:6px 4px 7px 5px;background:#fff;overflow:hidden}
+.lst .pgb i{display:block;height:100%;background:#ffb3ab}
+.lst .pgn{width:44px;text-align:right;font:700 19px/1 "Caveat",cursive;color:var(--ink)}
+/* 計算メモを大きく見る(v=41) */
+button.mb2{position:relative;width:calc(100% + 4px);color:inherit}
+.mb2 .zm{position:absolute;right:0;bottom:1px;width:19px;height:19px}.zm path{fill:none;stroke:#8a93a6;stroke-width:1.8;stroke-linecap:round}
+.vw .vn{display:flex;align-items:center;gap:7px;font-size:19px;min-width:0}.vw .vn .st{width:28px;height:28px;flex:none}.vw .vn>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vw .bh .btn{min-height:38px;padding:4px 20px;font-size:14px;flex:none}
+.vw .vq{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.vw .hw{position:relative;width:128px;height:72px;flex:none;display:flex;align-items:center;justify-content:center}
+.vw .hw .mk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vw .vm{flex:1;min-height:0;margin-top:10px;padding:16px;background:#fffef8;box-shadow:0 1px 5px #0003;display:flex}
+.vw .vm .mm path{stroke-width:3.4px!important}

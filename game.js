@@ -716,7 +716,10 @@ function submit(auto) {
 /* 提出したあと、みんなを待つ。ほかの人のデータが変わったときは一覧だけ直す(ボタンを押すとちゅうで消えないように) */
 function drawWait() {
   const ans = (room && room.ans) || {}, ps = plist(), again = page === 'wait' && drawWait.key === tst.key && app.querySelector('.waitp .lst');
-  const lst = `<div class="memo lst"><div class="mh">${T('提出')}</div>${ps.map(([u, p]) => `<div class="r">${PP.seal(colorOf(u), p.name)}<span class="nm" style="color:${colorOf(u)}">${esc(p.name)}</span>${ans[u] ? `<span class="ok">${PP.check}${T('提出')}</span>` : `<span class="wt">${T('解いています…')}</span>`}</div>`).join('')}</div>`;
+  /* まだの人は、答えた問題の数を棒と数字で(v=41) */
+  const prog = (room && room.prog) || {}, n = ((tst.qs && tst.qs.length) || (room && room.test && room.test.qs.length)) || 1;
+  const bar = c => `<span class="pgb"><i style="width:${Math.min(100, c / n * 100)}%"></i></span><span class="pgn">${c}/${n}</span>`;
+  const lst = `<div class="memo lst"><div class="mh">${T('提出')}</div>${ps.map(([u, p]) => `<div class="r">${PP.seal(colorOf(u), p.name)}<span class="nm" style="color:${colorOf(u)}">${esc(p.name)}</span>${ans[u] ? `<span class="ok">${PP.check}${T('提出')}</span>` : bar(Math.min(n, prog[u] || 0))}</div>`).join('')}</div>`;
   if (again) { again.outerHTML = lst; return; }
   page = 'wait'; guard('room', leave); drawWait.key = tst.key;
   app.innerHTML = `<div class="waitp"><div class="hd"><div class="ttl">${testTitle(tst.g, tst.s)}<small>${roundLabel()}</small></div>${logo(false)}</div>
@@ -890,6 +893,17 @@ function memoSVG(enc) {
   const W = Math.max(w + 16, 200), H = Math.max(h + 16, 110);
   return `<svg class="mm" viewBox="${x + w / 2 - W / 2} ${y + h / 2 - H / 2} ${W} ${H}" preserveAspectRatio="xMidYMid meet"><path d="${Ink.svgPath(S)}" fill="none" stroke="#2b2f3a" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:1.7px"/></svg>`;
 }
+/* 「みんなの答え」で計算メモを押したとき、画面いっぱいに大きく見せる(v=41)。閉じるのは「閉じる」・メモを押す・戻るボタン */
+function memoView(q, qt, a, u, i) {
+  memoClose();
+  const d = document.createElement('div'), nm = a.nm || pname(u), pt = (a.mk || [])[i] || 0; d.className = 'mbig vw';
+  d.innerHTML = `<div class="bh"><div class="vn">${PP.seal(colorOf(u), nm)}<span style="color:${colorOf(u)}">${esc(nm)}</span></div><button class="btn main xs" id="bx"><span>${T('閉じる')}</span></button></div>
+<div class="vq"><div class="bq ${qt.replace(/<[^>]*>/g, '').length > 16 ? 'l' : ''}">${qt}</div><div class="hw">${handHTML(q, a, i)}${pt > 0 ? PP.maru('v' + u + i) : PP.batsu('w' + u + i)}</div></div>
+<div class="vm">${memoSVG(a.ink[i])}</div>`;
+  app.append(d);
+  const close = () => { window.BackFirst = null; if (!d.isConnected) return false; d.remove(); return true; };
+  $('bx').onclick = d.querySelector('.vm').onclick = close; window.BackFirst = close;
+}
 function handHTML(q, a, i) {
   const ink = a.ink && a.ink[i], v = a.v && a.v[i];
   const kj = x => `<svg class="kj" viewBox="0 0 109 109"><g stroke-dasharray="4 5">${PP.line(54.5, 3, 54.5, 106, '#d4dae4', 1, .2)}${PP.line(3, 54.5, 106, 54.5, '#d4dae4', 1, .2)}</g><path d="${Ink.svgPath(Ink.dec(x))}" fill="none" stroke="#2b2f3a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -929,7 +943,7 @@ function drawReview(anim) {
     const a = ansAll[u], pt = (a.mk || [])[i] || 0, rot = [-1, .8, .5, -.7, 1, -.4, .6, -.9][k % 8];
     const nm = u === me.id ? T('自分') : esc(a.nm || pname(u));
     return `<div class="cd" style="transform:rotate(${rot}deg)"><div class="who">${PP.seal(colorOf(u), a.nm || pname(u))}<span class="${u === me.id ? 'me' : ''}" style="color:${colorOf(u)}">${nm}</span><span class="pt">${pt}</span></div>
-<div class="hw">${handHTML(q, a, i)}${pt > 0 ? PP.maru('o' + u + i) : PP.batsu('x' + u + i)}${q.k === 'kanji' && (a.ko || [])[i] ? `<span class="ng">${T('書き順 −2')}</span>` : ''}${q.k === 'juku' && (a.ko || [])[i] ? `<span class="ng">${T('書き順 −{n}', { n: (a.ko || [])[i] })}</span>` : ''}</div>${memos ? `<div class="mb2">${(a.ink || [])[i] ? memoSVG(a.ink[i]) : `<small>${T('メモなし')}</small>`}</div>` : ''}</div>`;
+<div class="hw">${handHTML(q, a, i)}${pt > 0 ? PP.maru('o' + u + i) : PP.batsu('x' + u + i)}${q.k === 'kanji' && (a.ko || [])[i] ? `<span class="ng">${T('書き順 −2')}</span>` : ''}${q.k === 'juku' && (a.ko || [])[i] ? `<span class="ng">${T('書き順 −{n}', { n: (a.ko || [])[i] })}</span>` : ''}</div>${memos ? `${(a.ink || [])[i] ? `<button class="mb2" data-u="${u}" aria-label="${T('計算メモ')}">${memoSVG(a.ink[i])}<svg class="zm" viewBox="0 0 24 24"><path d="M10.5,4C14.5,4 17,7 17,10.4C17,14 14,17 10.4,17C6.7,17 4,14 4,10.4C4,7 6.5,4 10.5,4M15.4,15.6L20.5,20.7M10.5,7.5V13.5M7.5,10.5H13.5"/></svg></button>` : `<div class="mb2"><small>${T('メモなし')}</small></div>`}` : ''}</div>`;
   }).join('');
   app.innerHTML = `<div class="review"><div class="hd"><div class="ttl">${T('みんなの答え')}<small>${testTitle(g, s)}</small></div><button class="bk" id="bk">${T('結果にもどる')}</button></div>
 ${nums}<div class="q2"><b>${i + 1}</b>${tst && tst.s === 'all' || s === 'all' ? `<span class="sb">${subjName(q.s)}</span>` : ''}${qt}</div>${cor}
@@ -938,6 +952,7 @@ ${nums}<div class="q2"><b>${i + 1}</b>${tst && tst.s === 'all' || s === 'all' ? 
   guard(solo1 ? 'game' : 'room', () => drawResult());
   app.querySelectorAll('.nums button').forEach(b => b.onclick = () => { rv.i = +b.dataset.q; drawReview(); });
   $('bk').onclick = () => { rv = null; drawResult(); };
+  app.querySelectorAll('.mb2[data-u]').forEach(b => b.onclick = () => memoView(q, qt, ansAll[b.dataset.u], b.dataset.u, i));
   $('pv').onclick = () => { rv.i--; drawReview(); };
   $('nv').onclick = () => { rv.i++; drawReview(); };
   if ($('pl')) app.querySelectorAll('.mdw .bx, #pl2').forEach(b => b.onclick = () => drawReview(true));
