@@ -1077,7 +1077,8 @@ function onRoom() {
   if (!room) { cleanup(); return home(T('ルームが閉じました')); }
   /* 回線が切れて消えていたら、自分を入れ直す */
   if (!(room.players && room.players[me.id])) {
-    if (!readd) { readd = true; ref.child('players/' + me.id).set({ name: me.name, joined: myJoined }).then(() => { readd = false; odSet = false; }).catch(() => { readd = false; }); }
+    /* odSet は、入れ直しより先に消す(v=42)。あとだと「切れたら消す」の予約がぬけて、ページを閉じても名前が残った */
+    if (!readd) { readd = true; odSet = false; ref.child('players/' + me.id).set({ name: me.name, joined: myJoined }).then(() => { readd = false; }).catch(() => { readd = false; }); }
     return;
   }
   if (!odSet) { ref.child('players/' + me.id).onDisconnect().remove(); odSet = true; }
